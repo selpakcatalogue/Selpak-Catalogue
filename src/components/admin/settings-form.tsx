@@ -1,0 +1,48 @@
+"use client";
+
+import { useActionState } from "react";
+import { saveSettings } from "@/lib/actions/admin";
+import type { StoreSettings } from "@/lib/types";
+import type { FormState } from "@/lib/validation";
+import { Field, FormMessage, SubmitButton, Toggle } from "./ui";
+
+const initial: FormState = { ok: false };
+
+export function SettingsForm({ settings }: { settings: StoreSettings }) {
+  const [state, action] = useActionState(saveSettings, initial);
+  return (
+    <form action={action} noValidate className="space-y-6">
+      <section className="grid gap-4 rounded-lg bg-background p-5 sm:grid-cols-2" aria-labelledby="settings-store">
+        <h2 id="settings-store" className="text-lg font-bold sm:col-span-2">
+          Store
+        </h2>
+        <Field name="store_name" label="Store name" state={state} defaultValue={settings.store_name} required maxLength={60} hint="Shown in the header, the browser tab and search results." />
+        <Field name="tagline" label="Tagline" state={state} defaultValue={settings.tagline ?? ""} maxLength={120} hint="One line about the store." />
+        <Field name="hero_title" label="Home page headline" state={state} defaultValue={settings.hero_title ?? ""} maxLength={80} />
+        <Field name="hero_subtitle" label="Home page text" state={state} defaultValue={settings.hero_subtitle ?? ""} maxLength={200} />
+        <Field name="support_phone" label="Support phone" state={state} defaultValue={settings.support_phone ?? ""} type="tel" maxLength={20} hint="Optional. Shown in the footer." />
+        <Field name="support_email" label="Support email" state={state} defaultValue={settings.support_email ?? ""} type="email" hint="Optional. Shown in the footer." />
+      </section>
+
+      <section className="grid gap-4 rounded-lg bg-background p-5 sm:grid-cols-2" aria-labelledby="settings-delivery">
+        <h2 id="settings-delivery" className="text-lg font-bold sm:col-span-2">
+          Delivery
+        </h2>
+        <Field name="shipping_fee" label="Delivery charge (₹)" state={state} defaultValue={settings.shipping_fee} type="number" inputMode="decimal" min={0} step="0.01" required hint="Use 0 for free delivery on every order." />
+        <Field name="free_shipping_min" label="Free delivery above (₹)" state={state} defaultValue={settings.free_shipping_min} type="number" inputMode="decimal" min={0} step="0.01" required hint="Use 0 to always charge for delivery." />
+      </section>
+
+      <section className="space-y-4 rounded-lg bg-background p-5" aria-labelledby="settings-payment">
+        <h2 id="settings-payment" className="text-lg font-bold">
+          Payment
+        </h2>
+        <Toggle name="cod_enabled" label="Cash on delivery" hint="Customers can pay when the order arrives." defaultChecked={settings.cod_enabled} />
+        <Toggle name="online_payment_enabled" label="Online payment" hint="Shows the Pay online choice at checkout." defaultChecked={settings.online_payment_enabled} />
+        <Toggle name="payment_test_mode" label="Test mode for online payment" hint="Keep this on until a real payment gateway is connected. No real money moves in test mode." defaultChecked={settings.payment_test_mode} />
+      </section>
+
+      <FormMessage state={state} />
+      <SubmitButton>Save settings</SubmitButton>
+    </form>
+  );
+}

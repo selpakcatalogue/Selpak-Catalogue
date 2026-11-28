@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { mergeLocalCartToAccount } from "@/components/providers/shop-provider";
@@ -28,14 +28,16 @@ function friendlyError(message: string): string {
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
-  const [next, setNext] = useState("/account");
+  // The address bar is the source of truth for where to go after signing in.
+  const search = useSyncExternalStore(
+    () => () => {},
+    () => window.location.search,
+    () => "",
+  );
+  const next = safeNext(new URLSearchParams(search).get("next"));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checkEmail, setCheckEmail] = useState<string | null>(null);
-
-  useEffect(() => {
-    setNext(safeNext(new URLSearchParams(window.location.search).get("next")));
-  }, []);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

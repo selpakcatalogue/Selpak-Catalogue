@@ -36,6 +36,64 @@ export const addressSchema = z.object({
   pincode: z.string().trim().regex(/^[1-9]\d{5}$/, "Enter a 6-digit PIN code."),
 });
 
+// ---------- admin forms ----------
+
+const money = (label: string) =>
+  z.coerce
+    .number({ error: `Enter the ${label} as a number.` })
+    .positive(`${label[0].toUpperCase()}${label.slice(1)} must be more than 0.`)
+    .max(999999, "That amount is too large.")
+    .transform((value) => Math.round(value * 100) / 100);
+
+const optionalText = (max: number) => z.string().trim().max(max, `Keep this under ${max} characters.`).optional().default("");
+const checkbox = z.preprocess((value) => value === "on" || value === "true" || value === true, z.boolean());
+
+export const productSchema = z
+  .object({
+    name: z.string().trim().min(2, "Enter the product name.").max(120, "Keep the name under 120 characters."),
+    category_id: z.coerce.number({ error: "Choose a category." }).int().positive("Choose a category."),
+    brand: optionalText(60),
+    size_label: optionalText(60),
+    description: optionalText(2000),
+    sku: optionalText(40),
+    barcode: optionalText(20),
+    mrp: money("MRP"),
+    price: money("selling price"),
+    stock: z.coerce.number({ error: "Enter the stock as a whole number." }).int("Stock must be a whole number.").min(0, "Stock cannot be less than 0.").max(100000, "That stock number is too large."),
+    badge: optionalText(24),
+    is_featured: checkbox,
+    is_active: checkbox,
+  })
+  .refine((value) => value.price <= value.mrp, { path: ["price"], message: "Selling price cannot be more than MRP." });
+
+export const categorySchema = z.object({
+  name: z.string().trim().min(2, "Enter the category name.").max(60, "Keep the name under 60 characters."),
+  description: optionalText(160),
+  sort_order: z.coerce.number().int().min(0).max(9999).default(0),
+  is_active: checkbox,
+});
+
+export const collectionSchema = z.object({
+  title: z.string().trim().min(2, "Enter a title.").max(60, "Keep the title under 60 characters."),
+  sort_order: z.coerce.number().int().min(0).max(9999).default(0),
+  show_on_home: checkbox,
+  is_active: checkbox,
+});
+
+export const settingsSchema = z.object({
+  store_name: z.string().trim().min(2, "Enter the store name.").max(60, "Keep the name under 60 characters."),
+  tagline: optionalText(120),
+  hero_title: optionalText(80),
+  hero_subtitle: optionalText(200),
+  support_phone: optionalText(20),
+  support_email: z.email("Enter a valid email address.").or(z.literal("")).default(""),
+  shipping_fee: z.coerce.number({ error: "Enter the delivery charge as a number." }).min(0, "Delivery charge cannot be less than 0.").max(9999, "That amount is too large."),
+  free_shipping_min: z.coerce.number({ error: "Enter the amount as a number." }).min(0, "This cannot be less than 0.").max(999999, "That amount is too large."),
+  cod_enabled: checkbox,
+  online_payment_enabled: checkbox,
+  payment_test_mode: checkbox,
+});
+
 /** Turns zod's issue list into { field: message } for showing next to inputs. */
 export function fieldErrors(error: z.ZodError): Record<string, string> {
   const errors: Record<string, string> = {};

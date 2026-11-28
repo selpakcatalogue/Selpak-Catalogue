@@ -83,13 +83,15 @@ export async function getBrands(): Promise<Brand[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(CATALOG_TAG);
+  // Only brands that have something on sale, so the filter never offers an empty choice.
   const { data, error } = await createPublicClient()
     .from("brands")
-    .select("id, name, slug")
+    .select("id, name, slug, products!inner(id)")
     .eq("is_active", true)
+    .eq("products.is_active", true)
     .order("name");
   if (error) throw new Error(`Could not load brands: ${error.message}`);
-  return data;
+  return data.map(({ id, name, slug }) => ({ id, name, slug }));
 }
 
 /** Escapes the characters that have a special meaning in a Postgres LIKE pattern. */
