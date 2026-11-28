@@ -1,0 +1,168 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Design system: "neel + haldi".
+   Neel (the ultramarine laundry blue found in most Indian homes) is the brand colour.
+   Haldi yellow is kept for one thing only: the shelf price tag and offer badges.
+   Products sit on a shelf rail instead of inside bordered cards. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body);
+  --font-heading: var(--font-display);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-tag: var(--tag);
+  --color-tag-foreground: var(--tag-foreground);
+  --color-rail: var(--rail);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #141b34; /* ink */
+  --card: #ffffff;
+  --card-foreground: #141b34;
+  --popover: #ffffff;
+  --popover-foreground: #141b34;
+  --primary: #2340c8; /* neel */
+  --primary-foreground: #ffffff;
+  --secondary: #f2f4fa; /* starch */
+  --secondary-foreground: #141b34;
+  --muted: #f2f4fa;
+  --muted-foreground: #586078;
+  --accent: #e6eafb;
+  --accent-foreground: #1a2f9a;
+  --destructive: #c4321f; /* sindoor */
+  --destructive-soft: #fdecea;
+  --border: #dde2ee;
+  --input: #c9d0e0;
+  --ring: #2340c8;
+  --tag: #f6b81c; /* haldi */
+  --tag-foreground: #2e2100;
+  --rail: #16246f;
+  --success: #1c7c4f;
+  --success-soft: #e4f5ec;
+  --warning: #8a5a00;
+  --warning-soft: #fff3d1;
+  --chart-1: #2340c8;
+  --chart-2: #f6b81c;
+  --chart-3: #1c7c4f;
+  --chart-4: #7d8bd9;
+  --chart-5: #c4321f;
+  --radius: 0.5rem;
+  --sidebar: #f7f8fc;
+  --sidebar-foreground: #141b34;
+  --sidebar-primary: #2340c8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e6eafb;
+  --sidebar-accent-foreground: #1a2f9a;
+  --sidebar-border: #dde2ee;
+  --sidebar-ring: #2340c8;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), var(--font-body), system-ui, sans-serif;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Page width used everywhere. */
+  .shell {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+  }
+
+  /* The shelf: a row of products standing on a rail. */
+  .shelf {
+    border-bottom: 6px solid var(--rail);
+    border-radius: 0 0 3px 3px;
+  }
+
+  /* The shelf-edge price tag. The notch on the left is where it clips onto the rail. */
+  .price-tag {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.375rem;
+    background: var(--tag);
+    color: var(--tag-foreground);
+    font-variant-numeric: tabular-nums;
+    padding: 0.25rem 0.625rem 0.25rem 0.875rem;
+    clip-path: polygon(0.5rem 0, 100% 0, 100% 100%, 0.5rem 100%, 0 50%);
+    line-height: 1.2;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}

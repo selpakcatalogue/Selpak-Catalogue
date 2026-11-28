@@ -1,0 +1,243 @@
+import { cacheLife, cacheTag } from "next/cache";
+import { createPublicClient } from "@/lib/supabase/public";
+import type {
+  Brand,
+  Category,
+  HomeCollection,
+  ProductDetail,
+  ProductFilter,
+  ProductPage,
+  ProductSummary,
+  StoreSettings,
+} from "@/lib/types";
+
+/**
+ * Catalogue reads. Everything here is the same for every visitor, so it is cached
+ * and tagged "catalog". When the admin saves anything, the action calls
+ * updateTag("catalog") and every page shows the change straight away.
+ */
+export const CATALOG_TAG = "catalog";
+export const PAGE_SIZE = 24;
+
+const SUMMARY_COLUMNS =
+  "id, name, slug, size_label, mrp, price, stock, badge, brands(name), product_images(path, alt, sort_order)";
+
+interface SummaryRow {
+  id: number;
+  name: string;
+  slug: string;
+  size_label: string | null;
+  mrp: number;
+  price: number;
+  stock: number;
+  badge: string | null;
+  brands: { name: string } | null;
+  product_images: { path: string; alt: string | null; sort_order: number }[];
+}
+
+function toSummary(row: SummaryRow): ProductSummary {
+  const first = [...(row.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0];
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    size_label: row.size_label,
+    mrp: Number(row.mrp),
+    price: Number(row.price),
+    stock: row.stock,
+    badge: row.badge,
+    brand: row.brands?.name ?? null,
+    image: first ? { path: first.path, alt: first.alt } : null,
+  };
+}
+
+export async function getSettings(): Promise<StoreSettings> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+  const { data, error } = await createPublicClient()
+    .from("store_settings")
+    .select(
+      "store_name, tagline, hero_title, hero_subtitle, hero_image_path, support_phone, support_email, shipping_fee, free_shipping_min, cod_enabled, online_payment_enabled, payment_test_mode",
+    )
+    .single();
+  if (error) throw new Error(`Could not load store settings: ${error.message}`);
+  return { ...data, shipping_fee: Number(data.shipping_fee), free_shipping_min: Number(data.free_shipping_min) };
+}
+
+export async function getCategories(): Promise<Category[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+  const { data, error } = await createPublicClient()
+    .from("categories")
+    .select("id, name, slug, description, image_path")
+    .eq("is_active", true)
+    .order("sort_order")
+    .order("name");
+  if (error) throw new Error(`Could not load categories: ${error.message}`);
+  return data;
+}
+
+export async function getBrands(): Promise<Brand[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+  const { data, error } = await createPublicClient()
+    .from("brands")
+    .select("id, name, slug")
+    .eq("is_active", true)
+    .order("name");
+  if (error) throw new Error(`Could not load brands: ${error.message}`);
+  return data;
+}
+
+/** Escapes the characters that have a special meaning in a Postgres LIKE pattern. */
+function likePattern(q: string): string {
+  return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+export async function getProducts(filter: ProductFilter = {}): Promise<ProductPage> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+
+  const page = Math.max(1, filter.page ?? 1);
+  let query = createPublicClient()
+    .from("products")
+    .select(SUMMARY_COLUMNS, { count: "exact" })
+    .eq("is_active", true);
+
+  if (filter.categoryId) query = query.eq("category_id", filter.categoryId);
+  if (filter.brandIds?.length) query = query.in("brand_id", filter.brandIds);
+  if (filter.q) query = query.ilike("name", likePattern(filter.q));
+  if (filter.minPrice !== undefined) query = query.gte("price", filter.minPrice);
+  if (filter.maxPrice !== undefined) query = query.lte("price", filter.maxPrice);
+  if (filter.inStock) query = query.gt("stock", 0);
+
+  switch (filter.sort) {
+    case "price-asc":
+      query = query.order("price", { ascending: true });
+      break;
+    case "price-desc":
+      query = query.order("price", { ascending: false });
+      break;
+    case "newest":
+      query = query.order("created_at", { ascending: false });
+      break;
+    case "name":
+      query = query.order("name", { ascending: true });
+      break;
+    default:
+      query = query.order("is_featured", { ascending: false }).order("category_id").order("price");
+  }
+
+  const from = (page - 1) * PAGE_SIZE;
+  const { data, error, count } = await query.order("id").range(from, from + PAGE_SIZE - 1);
+  if (error) throw new Error(`Could not load products: ${error.message}`);
+  return {
+    items: (data as unknown as SummaryRow[]).map(toSummary),
+    total: count ?? 0,
+    page,
+    pageSize: PAGE_SIZE,
+  };
+}
+
+export async function getProductBySlug(slug: string): Promise<ProductDetail | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+  const { data, error } = await createPublicClient()
+    .from("products")
+    .select(
+      "id, name, slug, size_label, mrp, price, stock, badge, description, sku, barcode, brands(name, slug), categories(name, slug), product_images(path, alt, sort_order)",
+    )
+    .eq("slug", slug)
+    .eq("is_active", true)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load the product: ${error.message}`);
+  if (!data) return null;
+
+  const row = data as unknown as SummaryRow & {
+    description: string | null;
+    sku: string | null;
+    barcode: string | null;
+    brands: { name: string; slug: string } | null;
+    categories: { name: string; slug: string };
+  };
+  const images = [...row.product_images]
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map(({ path, alt }) => ({ path, alt }));
+  return {
+    ...toSummary(row),
+    description: row.description,
+    sku: row.sku,
+    barcode: row.barcode,
+    images,
+    category: row.categories,
+    brand_slug: row.brands?.slug ?? null,
+  };
+}
+
+/** Other products from the same category, for the "More from this aisle" shelf. */
+export async function getRelatedProducts(categorySlug: string, excludeId: number): Promise<ProductSummary[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+  const categories = await getCategories();
+  const category = categories.find((c) => c.slug === categorySlug);
+  if (!category) return [];
+  const { data, error } = await createPublicClient()
+    .from("products")
+    .select(SUMMARY_COLUMNS)
+    .eq("is_active", true)
+    .eq("category_id", category.id)
+    .neq("id", excludeId)
+    .order("price")
+    .limit(6);
+  if (error) throw new Error(`Could not load related products: ${error.message}`);
+  return (data as unknown as SummaryRow[]).map(toSummary);
+}
+
+/** The product groups the admin chose to show on the home page. */
+export async function getHomeCollections(): Promise<HomeCollection[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+  const { data, error } = await createPublicClient()
+    .from("collections")
+    .select(`title, slug, collection_products(sort_order, products(${SUMMARY_COLUMNS}, is_active))`)
+    .eq("is_active", true)
+    .eq("show_on_home", true)
+    .order("sort_order");
+  if (error) throw new Error(`Could not load home page shelves: ${error.message}`);
+
+  type Row = {
+    title: string;
+    slug: string;
+    collection_products: { sort_order: number; products: (SummaryRow & { is_active: boolean }) | null }[];
+  };
+  return (data as unknown as Row[])
+    .map((c) => ({
+      title: c.title,
+      slug: c.slug,
+      products: [...c.collection_products]
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .flatMap((cp) => (cp.products && cp.products.is_active ? [toSummary(cp.products)] : [])),
+    }))
+    .filter((c) => c.products.length > 0);
+}
+
+/** Every product slug, for the sitemap and for prerendering product pages. */
+export async function getAllProductSlugs(): Promise<{ slug: string; updated_at: string }[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+  const { data, error } = await createPublicClient()
+    .from("products")
+    .select("slug, updated_at")
+    .eq("is_active", true)
+    .order("id");
+  if (error) throw new Error(`Could not load product list: ${error.message}`);
+  return data;
+}
