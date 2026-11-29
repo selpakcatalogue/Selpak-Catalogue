@@ -80,6 +80,7 @@ export const categorySchema = z.object({
   description: optionalText(160),
   sort_order: z.coerce.number().int().min(0).max(9999).default(0),
   is_active: checkbox,
+  parent_id: z.coerce.number().int().positive().optional().or(z.literal("").transform(() => undefined)),
 });
 
 export const collectionSchema = z.object({
@@ -98,6 +99,13 @@ export const settingsSchema = z.object({
   support_email: z.email("Enter a valid email address.").or(z.literal("")).default(""),
   seller_name: optionalText(80),
   seller_city: optionalText(60),
+  announcement: optionalText(140),
+  announcement_link: z
+    .string()
+    .trim()
+    .max(200, "Keep the link under 200 characters.")
+    .regex(/^(\/[A-Za-z0-9/_?=&.-]*)?$/, "Use a page of this store, starting with /, for example /shop.")
+    .default(""),
   shipping_fee: z.coerce.number({ error: "Enter the delivery charge as a number." }).min(0, "Delivery charge cannot be less than 0.").max(9999, "That amount is too large."),
   free_shipping_min: z.coerce.number({ error: "Enter the amount as a number." }).min(0, "This cannot be less than 0.").max(999999, "That amount is too large."),
   cod_enabled: checkbox,

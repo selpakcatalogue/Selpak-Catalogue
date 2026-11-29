@@ -26,6 +26,14 @@ export function SettingsForm({ settings }: { settings: StoreSettings }) {
         <Field name="support_email" label="Support email" state={state} defaultValue={settings.support_email ?? ""} type="email" hint="Optional. Shown on the Contact page." />
       </section>
 
+      <section className="grid gap-4 panel p-5 sm:grid-cols-2" aria-labelledby="settings-announcement">
+        <h2 id="settings-announcement" className="text-lg font-bold sm:col-span-2">
+          Announcement bar
+        </h2>
+        <Field name="announcement" label="Announcement" state={state} defaultValue={settings.announcement ?? ""} maxLength={140} hint="Optional. One line at the very top of every store page, e.g. a sale. Leave empty to hide the bar." />
+        <Field name="announcement_link" label="Link (optional)" state={state} defaultValue={settings.announcement_link ?? ""} maxLength={200} placeholder="/category/cleaning-supplies" hint="A page of this store, starting with /." />
+      </section>
+
       <section className="grid gap-4 panel p-5 sm:grid-cols-2" aria-labelledby="settings-delivery">
         <h2 id="settings-delivery" className="text-lg font-bold sm:col-span-2">
           Delivery

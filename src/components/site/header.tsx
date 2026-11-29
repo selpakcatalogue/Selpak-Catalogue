@@ -1,31 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { groupCategories } from "@/lib/categories";
 import { getCategories, getSettings } from "@/lib/catalog";
 import { formatPrice } from "@/lib/format";
 import { CategoryNav } from "./category-nav";
 import { HeaderActions } from "./header-actions";
-
-function SearchBox({ id, className }: { id: string; className?: string }) {
-  return (
-    <form action="/shop" role="search" className={className}>
-      <label htmlFor={id} className="sr-only">
-        Search products
-      </label>
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <input
-          id={id}
-          name="q"
-          type="search"
-          placeholder="Search for a product"
-          autoComplete="off"
-          className="h-11 w-full rounded-full border-[1.5px] border-[var(--glass-line)] bg-white/60 pl-11 pr-4 text-[15px] placeholder:text-[#94A2BA]"
-        />
-      </div>
-    </form>
-  );
-}
+import { SearchBox } from "./search-box";
 
 /** Navy strip, then the glass header with logo and search, then the category tabs. Same layout as the first design. */
 export async function Header() {
@@ -44,6 +24,18 @@ export async function Header() {
       >
         Skip to content
       </a>
+
+      {settings.announcement && (
+        <p className="bg-tag px-4 py-2 text-center text-[13px] font-semibold text-tag-foreground">
+          {settings.announcement_link ? (
+            <Link href={settings.announcement_link} className="text-inherit underline-offset-2 hover:underline">
+              {settings.announcement}
+            </Link>
+          ) : (
+            settings.announcement
+          )}
+        </p>
+      )}
 
       <div className="bg-navy text-[13px] text-[#C9D6F2]">
         <div className="shell flex justify-between gap-4 py-[7px]">
@@ -70,7 +62,14 @@ export async function Header() {
 
         <SearchBox id="header-search-mobile" className="shell pb-3 md:hidden" />
 
-        <CategoryNav categories={categories.map(({ id, name, slug }) => ({ id, name, slug }))} />
+        <CategoryNav
+          groups={groupCategories(categories).map(({ id, name, slug, children }) => ({
+            id,
+            name,
+            slug,
+            children: children.map((c) => ({ id: c.id, name: c.name, slug: c.slug })),
+          }))}
+        />
       </header>
     </>
   );

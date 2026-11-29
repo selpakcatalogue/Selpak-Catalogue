@@ -44,22 +44,23 @@ export function HeaderActions() {
   );
 }
 
-/** Phone-only bar fixed to the bottom of the screen: Home, Shop, Cart, Account. */
+/** Phone-only bar fixed to the bottom of the screen: Home, Categories, Wishlist, Cart, Account. */
 export function BottomNav() {
   const shop = useShop();
   const ready = useHydrated() && shop.ready;
-  const { userId, count } = shop;
+  const { userId, count, wishlist } = shop;
   const pathname = usePathname();
   const items = [
     { href: "/", label: "Home", icon: Home, active: pathname === "/" },
-    { href: "/shop", label: "Shop", icon: LayoutGrid, active: pathname.startsWith("/shop") || pathname.startsWith("/category") },
+    { href: "/categories", label: "Categories", icon: LayoutGrid, active: pathname.startsWith("/categories") || pathname.startsWith("/category/") || pathname.startsWith("/shop") },
+    { href: "/wishlist", label: "Wishlist", icon: Heart, active: pathname.startsWith("/wishlist") },
     { href: "/cart", label: "Cart", icon: ShoppingCart, active: pathname.startsWith("/cart") },
     { href: ready && userId ? "/account" : "/login", label: "Account", icon: User, active: pathname.startsWith("/account") || pathname === "/login" },
   ];
 
   return (
     <nav aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-40 border-t bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         {items.map(({ href, label, icon: Icon, active }) => (
           <li key={label}>
             <Link
@@ -70,6 +71,7 @@ export function BottomNav() {
               <Icon className="size-5" aria-hidden />
               {label}
               {label === "Cart" && ready && count > 0 && <CartCount count={count} className="absolute left-1/2 top-1.5 ml-1" />}
+              {label === "Wishlist" && ready && wishlist.length > 0 && <span className="sr-only">, {wishlist.length} saved</span>}
             </Link>
           </li>
         ))}

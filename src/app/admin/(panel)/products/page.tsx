@@ -1,3 +1,4 @@
+import { categoryOptions } from "@/lib/categories";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -27,7 +28,7 @@ export default async function AdminProducts({ searchParams }: PageProps<"/admin/
 
   const [{ data: products, error }, { data: categories }] = await Promise.all([
     request,
-    supabase.from("categories").select("id, name").is("deleted_at", null).order("sort_order").order("name"),
+    supabase.from("categories").select("id, name, parent_id").is("deleted_at", null).order("sort_order").order("name"),
   ]);
 
   return (
@@ -52,9 +53,9 @@ export default async function AdminProducts({ searchParams }: PageProps<"/admin/
           </label>
           <select id="product-category" name="category" defaultValue={categoryId ?? ""} className={inputClass}>
             <option value="">All categories</option>
-            {(categories ?? []).map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
+            {categoryOptions(categories ?? []).map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
               </option>
             ))}
           </select>

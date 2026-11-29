@@ -20,10 +20,16 @@ Storage) and Playwright. Designed to be hosted on Vercel.
 - Order page with progress, history, courier details and cancel-before-packing
 - Contact page with a message form, and policy pages (shipping, returns, privacy, terms)
 
-**Store owner (admin panel at `/admin`)**
+**Store owner (admin panel: sign in at `/admin/login`, then `/admin/dashboard`)**
 
+- Separate admin sign-in page; customer accounts are turned away
 - Dashboard: orders to handle, sales, low stock
-- Products: add, edit, hide, delete, several photos, MRP and selling price, stock, offer label
+- Products: add, edit, hide, several photos, MRP and selling price, stock, offer label
+- Deleting a product or category: staff can only send a request with a reason (the item is hidden
+  meanwhile) and an admin approves or rejects it under **Deletion requests**. An admin's own delete
+  moves the item to the **Recycle Bin**, where it can be restored; removing it for good needs the
+  admin's password again
+- Activity log: who changed what and when (admins only)
 - Categories and home page shelves
 - Orders: status changes, notes, courier and tracking link
 - Deleted orders: a cancelled order that is deleted goes to a bin, can be put back, and is only

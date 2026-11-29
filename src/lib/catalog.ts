@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
+import { withSubcategories } from "@/lib/categories";
 import { createPublicClient } from "@/lib/supabase/public";
 import type {
   Brand,
@@ -58,25 +59,30 @@ export async function getSettings(): Promise<StoreSettings> {
   const { data, error } = await createPublicClient()
     .from("store_settings")
     .select(
-      "store_name, tagline, hero_title, hero_subtitle, hero_image_path, support_phone, support_email, seller_name, seller_city, shipping_fee, free_shipping_min, cod_enabled, online_payment_enabled, payment_test_mode",
+      "store_name, tagline, hero_title, hero_subtitle, hero_image_path, support_phone, support_email, seller_name, seller_city, announcement, announcement_link, shipping_fee, free_shipping_min, cod_enabled, online_payment_enabled, payment_test_mode",
     )
     .single();
   if (error) throw new Error(`Could not load store settings: ${error.message}`);
   return { ...data, shipping_fee: Number(data.shipping_fee), free_shipping_min: Number(data.free_shipping_min) };
 }
 
+/**
+ * Every category shown in the store, main categories and subcategories together, in menu order.
+ * A subcategory whose main category is hidden is left out too.
+ */
 export async function getCategories(): Promise<Category[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(CATALOG_TAG);
   const { data, error } = await createPublicClient()
     .from("categories")
-    .select("id, name, slug, description, image_path")
+    .select("id, name, slug, description, image_path, parent_id")
     .eq("is_active", true)
     .order("sort_order")
     .order("name");
   if (error) throw new Error(`Could not load categories: ${error.message}`);
-  return data;
+  const shown = new Set(data.filter((c) => c.parent_id === null).map((c) => c.id));
+  return data.filter((c) => c.parent_id === null || shown.has(c.parent_id));
 }
 
 export async function getBrands(): Promise<Brand[]> {
@@ -110,7 +116,7 @@ export async function getProducts(filter: ProductFilter = {}): Promise<ProductPa
     .select(SUMMARY_COLUMNS, { count: "exact" })
     .eq("is_active", true);
 
-  if (filter.categoryId) query = query.eq("category_id", filter.categoryId);
+  if (filter.categoryId) query = query.in("category_id", withSubcategories(await getCategories(), filter.categoryId));
   if (filter.brandIds?.length) query = query.in("brand_id", filter.brandIds);
   if (filter.q) query = query.ilike("name", likePattern(filter.q));
   if (filter.minPrice !== undefined) query = query.gte("price", filter.minPrice);
@@ -242,4 +248,47 @@ export async function getAllProductSlugs(): Promise<{ slug: string; updated_at: 
     .order("id");
   if (error) throw new Error(`Could not load product list: ${error.message}`);
   return data;
+}
+
+export interface SearchSuggestions {
+  categories: { name: string; slug: string }[];
+  products: { name: string; slug: string; size_label: string | null; price: number; image: string | null }[];
+}
+
+/** A few matching categories and products for the search box, while the shopper types. */
+export async function getSearchSuggestions(q: string): Promise<SearchSuggestions> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CATALOG_TAG);
+  const term = q.trim().slice(0, 60);
+  if (term.length < 2) return { categories: [], products: [] };
+  const [categories, { data, error }] = await Promise.all([
+    getCategories(),
+    createPublicClient()
+      .from("products")
+      .select("name, slug, size_label, price, brands(name), product_images(path, sort_order)")
+      .eq("is_active", true)
+      .ilike("name", likePattern(term))
+      .order("is_featured", { ascending: false })
+      .order("name")
+      .limit(6),
+  ]);
+  if (error) throw new Error(`Could not search: ${error.message}`);
+  const lower = term.toLowerCase();
+  return {
+    categories: categories
+      .filter((c) => c.name.toLowerCase().includes(lower))
+      .slice(0, 3)
+      .map(({ name, slug }) => ({ name, slug })),
+    products: data.map((row) => {
+      const first = [...row.product_images].sort((a, b) => a.sort_order - b.sort_order)[0];
+      return {
+        name: row.brands?.name ? `${row.brands.name} ${row.name}` : row.name,
+        slug: row.slug,
+        size_label: row.size_label,
+        price: Number(row.price),
+        image: first?.path ?? null,
+      };
+    }),
+  };
 }

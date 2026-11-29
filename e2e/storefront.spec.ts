@@ -31,13 +31,66 @@ test.describe("storefront", () => {
 
   test("search finds products and explains an empty result", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("searchbox", { name: "Search products" }).first().fill("wipes");
-    await page.getByRole("searchbox", { name: "Search products" }).first().press("Enter");
+    await page.getByRole("combobox", { name: "Search products" }).first().fill("wipes");
+    await page.getByRole("combobox", { name: "Search products" }).first().press("Enter");
     await page.waitForURL(/\/shop\?q=wipes/);
     await expect(visible(page.getByRole("link", { name: /Wet Wipes/ })).first()).toBeVisible();
 
     await page.goto("/shop?q=zzzznotaproduct");
     await expect(visible(page.getByText("Nothing on this shelf yet"))).toBeVisible();
+  });
+
+  test("the search box suggests products while typing, and the keyboard can pick one", async ({ page }) => {
+    await page.goto("/");
+    const box = visible(page.getByRole("combobox", { name: "Search products" }));
+    await box.click();
+    await box.pressSequentially("toilet");
+    const list = visible(page.getByRole("listbox", { name: "Search suggestions" }));
+    await expect(list.getByRole("option", { name: /Toilet Roll/ }).first()).toBeVisible();
+    await expect(box).toHaveAttribute("aria-expanded", "true");
+    await expect(list.getByRole("option", { name: /See all results for/ })).toBeVisible();
+
+    await box.press("ArrowDown");
+    await expect(box).toHaveAttribute("aria-activedescendant", /option-0/);
+    await box.press("Escape");
+    await expect(box).toHaveAttribute("aria-expanded", "false");
+
+    await box.press("ArrowDown");
+    await box.press("Enter");
+    await page.waitForURL(/\/(product|category)\//);
+  });
+
+  test("all categories: the desktop menu and the categories page list main categories", async ({ page }) => {
+    await page.goto("/");
+    const menu = page.getByRole("button", { name: "All categories" });
+    await menu.click();
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    const panel = page.locator("#all-categories-panel");
+    await expect(panel.getByRole("link", { name: "Napkins" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+
+    await page.goto("/categories");
+    await expect(page.getByRole("heading", { level: 1, name: "All categories" })).toBeVisible();
+    await page.getByRole("link", { name: /^Napkins/ }).first().click();
+    await page.waitForURL("**/category/napkins");
+  });
+
+  test("product photos open full screen, and recently viewed products are remembered", async ({ page }) => {
+    await page.goto("/product/tp-12");
+    await page.getByRole("button", { name: /^Open photo 1 of \d+ full size$/ }).click();
+    const viewer = page.getByRole("dialog", { name: /photos$/ });
+    await expect(viewer).toBeVisible();
+    await expect(viewer.getByText(/Photo 1 of \d+/)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(viewer).toBeHidden();
+
+    // Look at a second product: the first one shows under "Recently viewed".
+    await page.goto("/category/napkins");
+    await visible(page.locator("main .pcard h3 a")).first().click();
+    await page.waitForURL("**/product/**");
+    const recent = page.getByRole("region", { name: "Recently viewed" });
+    await expect(recent.getByRole("link", { name: /Toilet Roll 3 Ply/ })).toBeVisible();
   });
 
   test("price filter narrows the list", async ({ page }) => {
@@ -113,10 +166,11 @@ test.describe("storefront", () => {
     await page.goto("/");
     const bottomBar = page.getByRole("navigation", { name: "Quick links" });
     await expect(bottomBar.getByRole("link", { name: "Home" })).toBeVisible();
-    await expect(bottomBar.getByRole("link", { name: "Shop" })).toBeVisible();
+    for (const name of ["Categories", "Wishlist", "Cart", "Account"]) await expect(bottomBar.getByRole("link", { name })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Categories" }).getByRole("link", { name: "All products" })).toBeVisible();
-    await bottomBar.getByRole("link", { name: "Shop" }).click();
-    await page.waitForURL("**/shop");
+    await bottomBar.getByRole("link", { name: "Categories" }).click();
+    await page.waitForURL("**/categories");
+    await expect(page.getByRole("heading", { level: 1, name: "All categories" })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
   });

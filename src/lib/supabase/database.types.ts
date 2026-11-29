@@ -152,6 +152,7 @@ export type Database = {
           image_path: string | null
           is_active: boolean
           name: string
+          parent_id: number | null
           slug: string
           sort_order: number
           updated_at: string
@@ -165,6 +166,7 @@ export type Database = {
           image_path?: string | null
           is_active?: boolean
           name: string
+          parent_id?: number | null
           slug: string
           sort_order?: number
           updated_at?: string
@@ -178,11 +180,20 @@ export type Database = {
           image_path?: string | null
           is_active?: boolean
           name?: string
+          parent_id?: number | null
           slug?: string
           sort_order?: number
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "categories_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       collection_products: {
         Row: {
@@ -675,6 +686,8 @@ export type Database = {
       }
       store_settings: {
         Row: {
+          announcement: string | null
+          announcement_link: string | null
           cod_enabled: boolean
           free_shipping_min: number
           hero_image_path: string | null
@@ -693,6 +706,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          announcement?: string | null
+          announcement_link?: string | null
           cod_enabled?: boolean
           free_shipping_min?: number
           hero_image_path?: string | null
@@ -711,6 +726,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          announcement?: string | null
+          announcement_link?: string | null
           cod_enabled?: boolean
           free_shipping_min?: number
           hero_image_path?: string | null

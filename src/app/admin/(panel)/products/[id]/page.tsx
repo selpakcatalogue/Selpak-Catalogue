@@ -1,3 +1,4 @@
+import { categoryOptions } from "@/lib/categories";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -19,7 +20,7 @@ export default async function EditProductPage({ params, searchParams }: PageProp
       .select("id, name, slug, category_id, size_label, description, sku, barcode, mrp, price, stock, badge, is_featured, is_active, deleted_at, brands(name), product_images(id, path, sort_order)")
       .eq("id", productId)
       .maybeSingle(),
-    supabase.from("categories").select("id, name").is("deleted_at", null).order("sort_order").order("name"),
+    supabase.from("categories").select("id, name, parent_id").is("deleted_at", null).order("sort_order").order("name"),
     supabase.from("brands").select("name").order("name"),
     supabase.from("deletion_requests").select("requested_at").eq("entity_type", "product").eq("entity_id", productId).eq("status", "pending").maybeSingle(),
   ]);
@@ -65,7 +66,7 @@ export default async function EditProductPage({ params, searchParams }: PageProp
         key={`${product.id}-${product.product_images.length}-${pendingRequest ? "pending" : "open"}`}
         isAdmin={role === "admin"}
         pendingSince={pendingRequest ? formatDateTime(pendingRequest.requested_at) : null}
-        categories={categories ?? []}
+        categories={categoryOptions(categories ?? []).map(({ id, label }) => ({ id, name: label }))}
         brands={(brands ?? []).map((brand) => brand.name)}
         product={{
           id: product.id,

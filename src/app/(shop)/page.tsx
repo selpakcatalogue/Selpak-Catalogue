@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Banknote, Package, PackageCheck, ShieldCheck, Truck } from "lucide-react";
 import { ProductShelf } from "@/components/shop/product-shelf";
+import { RecentlyViewed } from "@/components/shop/recently-viewed";
 import { getCategories, getHomeCollections, getProducts, getSettings } from "@/lib/catalog";
 import { formatPrice, imageUrl } from "@/lib/format";
 
@@ -75,7 +76,7 @@ export default async function HomePage() {
       <section id="categories" className="shell scroll-mt-44 py-10">
         <h2 className={`${sectionTitle} mb-5`}>Shop by category</h2>
         <ul className="grid grid-cols-3 gap-3 lg:grid-cols-6">
-          {categories.map((category) => (
+          {categories.filter((c) => c.parent_id === null).map((category) => (
             <li key={category.id}>
               <Link
                 href={`/category/${category.slug}`}
@@ -155,6 +156,10 @@ export default async function HomePage() {
           <ProductShelf products={collection.products.slice(0, 8)} />
         </section>
       ))}
+
+      <div className="shell">
+        <RecentlyViewed limit={8} className="pb-10" />
+      </div>
 
       <section aria-label="Why shop here" className="shell">
         <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">

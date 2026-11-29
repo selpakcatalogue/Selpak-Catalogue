@@ -6,8 +6,9 @@ import { BuyBox } from "@/components/shop/buy-box";
 import { Gallery } from "@/components/shop/gallery";
 import { PriceTag } from "@/components/shop/price-tag";
 import { ProductShelf } from "@/components/shop/product-shelf";
+import { RecentlyViewed, TrackView } from "@/components/shop/recently-viewed";
 import { WishlistButton } from "@/components/shop/wishlist-button";
-import { getAllProductSlugs, getProductBySlug, getRelatedProducts, getSettings } from "@/lib/catalog";
+import { getAllProductSlugs, getCategories, getProductBySlug, getRelatedProducts, getSettings } from "@/lib/catalog";
 import { SITE_URL } from "@/lib/env";
 import { formatPrice, imageUrl, productTitle } from "@/lib/format";
 
@@ -38,7 +39,9 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
   const product = await getProductBySlug(slug);
   if (!product) notFound();
 
-  const [settings, related] = await Promise.all([getSettings(), getRelatedProducts(product.category.slug, product.id)]);
+  const [settings, related, categories] = await Promise.all([getSettings(), getRelatedProducts(product.category.slug, product.id), getCategories()]);
+  const parentId = categories.find((c) => c.slug === product.category.slug)?.parent_id;
+  const mainCategory = parentId ? categories.find((c) => c.id === parentId) : undefined;
   const title = productTitle(product.name, product.size_label);
   const lowStock = product.stock > 0 && product.stock <= 5;
 
@@ -78,6 +81,14 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
         <Link href="/" className="hover:text-primary hover:underline">
           Home
         </Link>
+        {mainCategory && (
+          <>
+            <span aria-hidden> / </span>
+            <Link href={`/category/${mainCategory.slug}`} className="hover:text-primary hover:underline">
+              {mainCategory.name}
+            </Link>
+          </>
+        )}
         <span aria-hidden> / </span>
         <Link href={`/category/${product.category.slug}`} className="hover:text-primary hover:underline">
           {product.category.name}
@@ -152,6 +163,9 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
           <ProductShelf products={related.slice(0, 4)} />
         </section>
       )}
+
+      <TrackView productId={product.id} />
+      <RecentlyViewed excludeId={product.id} />
     </>
   );
 }

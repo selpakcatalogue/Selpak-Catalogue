@@ -184,12 +184,14 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
   const parsed = categorySchema.safeParse(formToObject(formData));
   if (!parsed.success) return { ok: false, message: "Check the fields marked below.", errors: fieldErrors(parsed.error) };
   const id = Number(formData.get("id")) || null;
-  const values: { name: string; description: string | null; sort_order: number; is_active: boolean; image_path?: string } = {
+  const values: { name: string; description: string | null; sort_order: number; is_active: boolean; parent_id?: number | null; image_path?: string } = {
     name: parsed.data.name,
     description: parsed.data.description || null,
     sort_order: parsed.data.sort_order,
     is_active: parsed.data.is_active,
   };
+  // A disabled "Place under" (category with its own subcategories) is not sent, so leave it as it is.
+  if (formData.has("parent_id")) values.parent_id = parsed.data.parent_id ?? null;
 
   const [file] = pickedFiles(formData, "image");
   let oldImage: string | null = null;
@@ -206,7 +208,10 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
   const { error } = id
     ? await supabase.from("categories").update(values).eq("id", id)
     : await supabase.from("categories").insert({ ...values, slug: await uniqueSlug(supabase, "categories", values.name) });
-  if (error) return { ok: false, message: "Could not save the category. Try again." };
+  if (error) {
+    if (error.code === "P0001") return { ok: false, message: error.message, errors: { parent_id: error.message } };
+    return { ok: false, message: "Could not save the category. Try again." };
+  }
 
   const stale = storagePaths([oldImage]);
   if (stale.length) await supabase.storage.from(PRODUCT_IMAGES_BUCKET).remove(stale);
@@ -496,6 +501,8 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
       support_email: v.support_email || null,
       seller_name: v.seller_name || null,
       seller_city: v.seller_city || null,
+      announcement: v.announcement || null,
+      announcement_link: v.announcement && v.announcement_link ? v.announcement_link : null,
       shipping_fee: v.shipping_fee,
       free_shipping_min: v.free_shipping_min,
       cod_enabled: v.cod_enabled,

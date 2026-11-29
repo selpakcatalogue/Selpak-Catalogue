@@ -158,6 +158,80 @@ test.describe.serial("admin panel", () => {
     await expect(row.getByText(/This category still has \d+ products/)).toBeVisible();
   });
 
+
+  test("a subcategory sits under a main category, and shoppers find its products on both pages", async ({ page, browser }) => {
+    const MAIN = `Test Main ${stamp}`;
+    const SUB = `Test Sub ${stamp}`;
+    const ITEM = `Test Sponge ${stamp}`;
+    const row = (name: string) =>
+      visible(page.locator("li", { has: page.locator("summary span.font-semibold", { hasText: new RegExp(`^${name}$`) }) }));
+
+    await signInAdmin(page, ADMIN);
+    await page.goto("/admin/categories");
+    const newCategory = page.locator('section[aria-labelledby="new-category"]');
+    await newCategory.getByLabel("Category name").fill(MAIN);
+    await newCategory.getByRole("button", { name: "Add category" }).click();
+    await expect(row(MAIN)).toBeVisible();
+    await newCategory.getByLabel("Category name").fill(SUB);
+    await newCategory.getByLabel("Place under").selectOption({ label: MAIN });
+    await newCategory.getByRole("button", { name: "Add category" }).click();
+    await expect(row(SUB).locator("summary")).toContainText(`Subcategory of ${MAIN}`);
+
+    // A product in the subcategory
+    await page.goto("/admin/products/new");
+    await page.getByLabel("Product name").fill(ITEM);
+    await page.getByLabel("Category").selectOption({ label: `${MAIN} › ${SUB}` });
+    await page.getByLabel("Pack size").fill("1 piece");
+    await page.getByLabel("MRP (₹)").fill("100");
+    await page.getByLabel("Selling price (₹)").fill("90");
+    await page.getByRole("spinbutton", { name: "Stock" }).fill("10");
+    await page.getByRole("button", { name: "Add product" }).click();
+    await page.waitForURL(/\/admin\/products\/\d+\?saved=1/);
+    const productPath = new URL(page.url()).pathname;
+
+    // Shoppers: the main category page lists the subcategory's product and links to the subcategory
+    const shopper = await (await browser.newContext()).newPage();
+    await shopper.goto("/");
+    await shopper.getByRole("navigation", { name: "Categories" }).getByRole("link", { name: MAIN, exact: true }).click();
+    await expect(shopper.getByRole("heading", { level: 1, name: MAIN })).toBeVisible();
+    await expect(visible(shopper.getByRole("link", { name: ITEM })).first()).toBeVisible();
+    const chips = shopper.getByRole("navigation", { name: `${MAIN} subcategories` });
+    await chips.getByRole("link", { name: SUB }).click();
+    await expect(shopper.getByRole("heading", { level: 1, name: SUB })).toBeVisible();
+    await expect(shopper.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: MAIN })).toBeVisible();
+    await expect(visible(shopper.getByRole("link", { name: ITEM })).first()).toBeVisible();
+    await shopper.context().close();
+
+    // A main category with a subcategory cannot be deleted
+    await page.goto("/admin/categories");
+    await row(MAIN).locator("summary").click();
+    await row(MAIN).getByRole("button", { name: "Delete category" }).click();
+    await row(MAIN).getByRole("button", { name: "Move to Recycle Bin" }).click();
+    await expect(row(MAIN).getByText(/This category still has 1 subcategory/)).toBeVisible();
+
+    // Clean up: product, then subcategory, then main category to the bin, and delete them for good
+    await page.goto(productPath);
+    await page.getByRole("button", { name: "Delete product" }).click();
+    await page.getByRole("button", { name: "Move to Recycle Bin" }).click();
+    await expect(page.getByText(/This product is in the Recycle Bin/)).toBeVisible();
+    for (const name of [SUB, MAIN]) {
+      await page.goto("/admin/categories");
+      await row(name).locator("summary").click();
+      await row(name).getByRole("button", { name: "Delete category" }).click();
+      await row(name).getByRole("button", { name: "Move to Recycle Bin" }).click();
+      // The list refreshes without the binned category.
+      await expect(row(name)).toHaveCount(0);
+    }
+    await page.goto("/admin/recycle-bin");
+    for (const label of [`${ITEM}, 1 piece`, SUB, MAIN]) {
+      const item = visible(page.locator("li", { hasText: label }));
+      await item.getByRole("button", { name: /^Delete for good/ }).click();
+      await item.getByLabel("Type your admin password to confirm").fill(ADMIN.password);
+      await item.getByRole("button", { name: "Delete for good" }).click();
+      await expect(page.locator("li", { hasText: label })).toHaveCount(0);
+    }
+  });
+
   test("staff can only ask to delete; the admin approves, restores, and deletes for good with the password", async ({ page, browser }) => {
     const name = `Approval Test Product ${stamp}`;
 

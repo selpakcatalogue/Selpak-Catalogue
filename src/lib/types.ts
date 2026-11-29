@@ -10,6 +10,8 @@ export interface StoreSettings {
   support_email: string | null;
   seller_name: string | null;
   seller_city: string | null;
+  announcement: string | null;
+  announcement_link: string | null;
   shipping_fee: number;
   free_shipping_min: number;
   cod_enabled: boolean;
@@ -23,6 +25,13 @@ export interface Category {
   slug: string;
   description: string | null;
   image_path: string | null;
+  /** The main category this one sits under; null for a main category. */
+  parent_id: number | null;
+}
+
+/** A main category with the subcategories under it, for menus. */
+export interface CategoryGroup extends Category {
+  children: Category[];
 }
 
 export interface Brand {

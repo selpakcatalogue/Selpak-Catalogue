@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { categoryOptions } from "@/lib/categories";
 import { getBrands, getCategories, getProducts } from "@/lib/catalog";
 import type { ProductFilter, ProductSort } from "@/lib/types";
 import { FilterPanel } from "./filter-panel";
@@ -103,9 +104,9 @@ export async function Listing({
             </label>
             <select id="filter-category" name="category" defaultValue={category?.slug ?? ""} className={field}>
               <option value="">All categories</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.slug}>
-                  {c.name}
+              {categoryOptions(categories).map((option) => (
+                <option key={option.id} value={categories.find((c) => c.id === option.id)?.slug}>
+                  {option.label}
                 </option>
               ))}
             </select>
