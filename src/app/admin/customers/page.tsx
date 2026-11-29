@@ -38,9 +38,9 @@ export default async function AdminCustomers() {
           Could not load customers. Reload the page to try again.
         </p>
       ) : (profiles ?? []).length === 0 ? (
-        <p className="rounded-lg bg-background p-5 text-sm text-muted-foreground">No accounts yet.</p>
+        <p className="panel p-5 text-sm text-muted-foreground">No accounts yet.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg bg-background">
+        <div className="overflow-x-auto panel">
           <table className="w-full min-w-[44rem] text-sm">
             <caption className="sr-only">Customers, newest first</caption>
             <thead>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { mergeLocalCartToAccount } from "@/components/providers/shop-provider";
 import { createClient } from "@/lib/supabase/client";
 
-const field = "h-12 w-full rounded-md border border-input bg-background px-3 text-base";
+const field = "h-12 w-full rounded-md border border-input bg-card px-3 text-base";
 const label = "mb-1.5 block text-sm font-semibold";
 
 /** Only allow moving to a page on this site after signing in. */

@@ -38,7 +38,7 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
             key={filter.value}
             href={filter.value === "all" ? "/admin/orders" : `/admin/orders?status=${filter.value}`}
             aria-current={filter.value === active.value ? "page" : undefined}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold ${filter.value === active.value ? "bg-primary text-primary-foreground" : "bg-background hover:bg-accent"}`}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold ${filter.value === active.value ? "bg-primary text-primary-foreground" : "bg-card hover:bg-accent"}`}
           >
             {filter.label}
           </Link>
@@ -50,12 +50,12 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
           Could not load orders. Reload the page to try again.
         </p>
       ) : (orders ?? []).length === 0 ? (
-        <div className="rounded-lg bg-background px-6 py-12 text-center">
+        <div className="panel px-6 py-12 text-center">
           <p className="font-heading text-xl font-semibold">No orders here</p>
           <p className="mt-2 text-sm text-muted-foreground">{active.value === "all" ? "Orders appear here as soon as a customer checks out." : "Nothing with this status right now."}</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg bg-background">
+        <div className="overflow-x-auto panel">
           <table className="w-full min-w-[44rem] text-sm">
             <caption className="sr-only">Orders, newest first</caption>
             <thead>

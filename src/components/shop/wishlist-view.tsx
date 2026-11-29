@@ -28,12 +28,12 @@ export function WishlistView() {
   }, [ready, userId, key, supabase]);
 
   if (!ready) {
-    return <div className="h-64 animate-pulse rounded-lg bg-secondary" aria-busy="true" aria-label="Loading your wishlist" />;
+    return <div className="h-64 animate-pulse panel" aria-busy="true" aria-label="Loading your wishlist" />;
   }
 
   if (!userId) {
     return (
-      <div className="rounded-lg bg-secondary px-6 py-14 text-center">
+      <div className="panel px-6 py-14 text-center">
         <p className="font-heading text-2xl font-semibold">Sign in to see your wishlist</p>
         <p className="mt-2 text-muted-foreground">Saved products stay in your account, on every device.</p>
         <Link href="/login?next=/wishlist" className={cta}>
@@ -44,12 +44,12 @@ export function WishlistView() {
   }
 
   if (products === null) {
-    return <div className="h-64 animate-pulse rounded-lg bg-secondary" aria-busy="true" aria-label="Loading your wishlist" />;
+    return <div className="h-64 animate-pulse panel" aria-busy="true" aria-label="Loading your wishlist" />;
   }
 
   if (products.length === 0) {
     return (
-      <div className="rounded-lg bg-secondary px-6 py-14 text-center">
+      <div className="panel px-6 py-14 text-center">
         <p className="font-heading text-2xl font-semibold">Nothing saved yet</p>
         <p className="mt-2 text-muted-foreground">Tap the heart on any product to keep it here for later.</p>
         <Link href="/shop" className={cta}>

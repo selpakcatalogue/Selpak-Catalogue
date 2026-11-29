@@ -30,7 +30,7 @@ function positiveNumber(value: string | undefined): number | undefined {
   return Number.isFinite(n) && n >= 0 && n < 1_000_000 ? n : undefined;
 }
 
-const field = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
+const field = "h-10 w-full rounded-md border border-input bg-card px-3 text-sm";
 
 /**
  * Product list with filters. The filters are a plain GET form, so they work
@@ -93,7 +93,7 @@ export async function Listing({
   return (
     <div className="grid gap-8 lg:grid-cols-[15rem_1fr]">
       <FilterPanel activeCount={activeCount}>
-      <form action={basePath} className="space-y-5" aria-label="Filter products">
+      <form action={basePath} className="panel space-y-5 p-[18px]" aria-label="Filter products">
         {q && <input type="hidden" name="q" value={q} />}
 
         {!fixedCategorySlug && (
@@ -174,7 +174,7 @@ export async function Listing({
         </p>
 
         {result.total === 0 ? (
-          <div className="rounded-lg bg-secondary px-6 py-12 text-center">
+          <div className="panel px-6 py-12 text-center">
             <p className="font-heading text-xl font-semibold">Nothing on this shelf yet</p>
             <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
               {q ? "Check the spelling or try a shorter word." : "Remove a filter to see more products."}
@@ -216,10 +216,10 @@ export async function Listing({
 export function ListingSkeleton() {
   return (
     <div className="grid gap-8 lg:grid-cols-[15rem_1fr]" aria-busy="true" aria-label="Loading products">
-      <div className="hidden h-80 rounded-lg bg-secondary lg:block" />
+      <div className="hidden h-80 panel lg:block" />
       <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 xl:grid-cols-4">
         {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="aspect-[3/4] rounded-lg bg-secondary" />
+          <div key={i} className="aspect-[3/4] panel" />
         ))}
       </div>
     </div>

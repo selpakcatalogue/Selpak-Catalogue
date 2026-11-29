@@ -32,7 +32,7 @@ export default async function AdminDashboard() {
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => (
           <li key={stat.label}>
-            <Link href={stat.href} className="block rounded-lg bg-background p-5 hover:bg-accent">
+            <Link href={stat.href} className="block panel p-5 hover:bg-accent">
               <p className="text-sm text-muted-foreground">{stat.label}</p>
               <p className="tabular mt-1 font-heading text-3xl font-bold">{stat.value}</p>
             </Link>
@@ -41,7 +41,7 @@ export default async function AdminDashboard() {
       </ul>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <section className="rounded-lg bg-background p-5" aria-labelledby="latest-orders">
+        <section className="panel p-5" aria-labelledby="latest-orders">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 id="latest-orders" className="text-lg font-bold">
               Latest orders
@@ -74,7 +74,7 @@ export default async function AdminDashboard() {
           )}
         </section>
 
-        <section className="rounded-lg bg-background p-5" aria-labelledby="low-stock">
+        <section className="panel p-5" aria-labelledby="low-stock">
           <h2 id="low-stock" className="mb-3 text-lg font-bold">
             Running low ({LOW_STOCK} or fewer)
           </h2>

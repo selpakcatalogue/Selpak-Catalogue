@@ -6,9 +6,9 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { FormState } from "@/lib/validation";
 
-export const inputClass = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm aria-invalid:border-destructive";
+export const inputClass = "h-10 w-full rounded-md border border-input bg-card px-3 text-sm aria-invalid:border-destructive";
 export const primaryButton = "inline-flex h-10 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60";
-export const quietButton = "inline-flex h-10 items-center justify-center rounded-full border border-input bg-background px-5 text-sm font-semibold hover:bg-secondary disabled:opacity-60";
+export const quietButton = "inline-flex h-10 items-center justify-center rounded-full border border-input bg-card px-5 text-sm font-semibold hover:bg-secondary disabled:opacity-60";
 
 /** A labelled form field with its hint and error message wired up for screen readers. */
 export function Field({

@@ -1,85 +1,75 @@
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { getCategories, getSettings } from "@/lib/catalog";
+import { formatPrice } from "@/lib/format";
+import { CategoryNav } from "./category-nav";
 import { HeaderActions } from "./header-actions";
-import { MobileMenu } from "./mobile-menu";
 
-/** Site header. The bottom edge is the first shelf rail; category links hang above it like aisle signs. */
+function SearchBox({ id, className }: { id: string; className?: string }) {
+  return (
+    <form action="/shop" role="search" className={className}>
+      <label htmlFor={id} className="sr-only">
+        Search products
+      </label>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <input
+          id={id}
+          name="q"
+          type="search"
+          placeholder="Search for a product"
+          autoComplete="off"
+          className="h-11 w-full rounded-full border-[1.5px] border-[var(--glass-line)] bg-white/60 pl-11 pr-4 text-[15px] placeholder:text-[#94A2BA]"
+        />
+      </div>
+    </form>
+  );
+}
+
+/** Navy strip, then the glass header with search, then the category tabs. Same layout as the first design. */
 export async function Header() {
   const [settings, categories] = await Promise.all([getSettings(), getCategories()]);
+  const offer =
+    settings.free_shipping_min > 0
+      ? `Free delivery on orders over ${formatPrice(settings.free_shipping_min)}`
+      : (settings.tagline ?? "");
 
   return (
-    <header className="sticky top-0 z-40 bg-background">
+    <>
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground"
       >
         Skip to content
       </a>
-      <div className="shell flex h-16 items-center gap-3">
-        <MobileMenu categories={categories} storeName={settings.store_name} />
-        <Link href="/" className="whitespace-nowrap font-heading text-lg font-bold tracking-tight text-rail sm:text-2xl">
-          {settings.store_name}
-        </Link>
 
-        <form action="/shop" role="search" className="ml-auto hidden max-w-md flex-1 md:block">
-          <label htmlFor="header-search" className="sr-only">
-            Search products
-          </label>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <input
-              id="header-search"
-              name="q"
-              type="search"
-              placeholder="Search for a product"
-              autoComplete="off"
-              className="h-10 w-full rounded-full border border-input bg-secondary pl-9 pr-4 text-sm placeholder:text-muted-foreground focus:bg-background"
-            />
-          </div>
-        </form>
-
-        <HeaderActions />
+      <div className="bg-navy text-[13px] text-[#C9D6F2]">
+        <div className="shell flex justify-between gap-4 py-[7px]">
+          <span>{offer}</span>
+          {settings.support_phone && (
+            <span className="hidden sm:inline">
+              Help? Call{" "}
+              <a href={`tel:${settings.support_phone.replace(/\s+/g, "")}`} className="font-semibold text-white hover:underline">
+                {settings.support_phone}
+              </a>
+            </span>
+          )}
+        </div>
       </div>
 
-      <nav aria-label="Categories" className="shelf hidden md:block">
-        <ul className="shell flex gap-1 overflow-x-auto">
-          <li>
-            <Link href="/shop" className="block whitespace-nowrap px-3 py-2.5 text-sm font-semibold hover:text-primary">
-              All products
-            </Link>
-          </li>
-          {categories.map((category) => (
-            <li key={category.id}>
-              <Link
-                href={`/category/${category.slug}`}
-                className="block whitespace-nowrap px-3 py-2.5 text-sm font-medium text-foreground/80 hover:text-primary"
-              >
-                {category.name}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <header className="glass sticky top-0 z-40">
+        <div className="shell flex h-[72px] items-center gap-5">
+          <Link href="/" className="whitespace-nowrap font-heading text-xl font-bold tracking-tight text-blue-700 hover:no-underline sm:text-2xl">
+            {settings.store_name}
+          </Link>
+          <SearchBox id="header-search" className="hidden max-w-[520px] flex-1 md:block" />
+          <HeaderActions />
+        </div>
 
-      <div className="shelf md:hidden">
-        <form action="/shop" role="search" className="shell pb-3">
-          <label htmlFor="header-search-mobile" className="sr-only">
-            Search products
-          </label>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <input
-              id="header-search-mobile"
-              name="q"
-              type="search"
-              placeholder="Search for a product"
-              autoComplete="off"
-              className="h-10 w-full rounded-full border border-input bg-secondary pl-9 pr-4 text-base placeholder:text-muted-foreground focus:bg-background"
-            />
-          </div>
-        </form>
-      </div>
-    </header>
+        <SearchBox id="header-search-mobile" className="shell pb-3 md:hidden" />
+
+        <CategoryNav categories={categories.map(({ id, name, slug }) => ({ id, name, slug }))} />
+      </header>
+    </>
   );
 }

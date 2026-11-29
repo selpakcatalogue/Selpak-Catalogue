@@ -19,10 +19,14 @@ test.describe("storefront", () => {
 
     await page.getByLabel("Sort by").selectOption("price-asc");
     await page.waitForURL(/sort=price-asc/);
-    const prices = await visible(page.locator("main .price-tag")).allInnerTexts();
-    const numbers = prices.map((text) => Number(text.replace(/[^\d.]/g, "")));
-    expect(numbers.length).toBeGreaterThan(1);
-    expect([...numbers].sort((a, b) => a - b)).toEqual(numbers);
+    // The list is replaced after the address changes; wait until the new, sorted list is on screen.
+    await expect
+      .poll(async () => {
+        const prices = await visible(page.locator("main .price-tag")).allInnerTexts();
+        const numbers = prices.map((text) => Number(text.replace(/[^\d.]/g, "")));
+        return numbers.length > 1 && [...numbers].sort((a, b) => a - b).join() === numbers.join();
+      })
+      .toBe(true);
   });
 
   test("search finds products and explains an empty result", async ({ page }) => {
@@ -81,12 +85,15 @@ test.describe("storefront", () => {
     }
   });
 
-  test("mobile layout has a menu button and no sideways scrolling", async ({ page }) => {
+  test("mobile layout has the bottom bar and category tabs, and no sideways scrolling", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 760 });
     await page.goto("/");
-    await page.getByRole("button", { name: "Open menu" }).click();
-    await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "All products" })).toBeVisible();
-    await page.keyboard.press("Escape");
+    const bottomBar = page.getByRole("navigation", { name: "Quick links" });
+    await expect(bottomBar.getByRole("link", { name: "Home" })).toBeVisible();
+    await expect(bottomBar.getByRole("link", { name: "Shop" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Categories" }).getByRole("link", { name: "All products" })).toBeVisible();
+    await bottomBar.getByRole("link", { name: "Shop" }).click();
+    await page.waitForURL("**/shop");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
   });

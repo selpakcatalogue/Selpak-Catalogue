@@ -12,7 +12,7 @@ export function SettingsForm({ settings }: { settings: StoreSettings }) {
   const [state, action] = useActionState(saveSettings, initial);
   return (
     <form action={action} noValidate className="space-y-6">
-      <section className="grid gap-4 rounded-lg bg-background p-5 sm:grid-cols-2" aria-labelledby="settings-store">
+      <section className="grid gap-4 panel p-5 sm:grid-cols-2" aria-labelledby="settings-store">
         <h2 id="settings-store" className="text-lg font-bold sm:col-span-2">
           Store
         </h2>
@@ -24,7 +24,7 @@ export function SettingsForm({ settings }: { settings: StoreSettings }) {
         <Field name="support_email" label="Support email" state={state} defaultValue={settings.support_email ?? ""} type="email" hint="Optional. Shown in the footer." />
       </section>
 
-      <section className="grid gap-4 rounded-lg bg-background p-5 sm:grid-cols-2" aria-labelledby="settings-delivery">
+      <section className="grid gap-4 panel p-5 sm:grid-cols-2" aria-labelledby="settings-delivery">
         <h2 id="settings-delivery" className="text-lg font-bold sm:col-span-2">
           Delivery
         </h2>
@@ -32,7 +32,7 @@ export function SettingsForm({ settings }: { settings: StoreSettings }) {
         <Field name="free_shipping_min" label="Free delivery above (₹)" state={state} defaultValue={settings.free_shipping_min} type="number" inputMode="decimal" min={0} step="0.01" required hint="Use 0 to always charge for delivery." />
       </section>
 
-      <section className="space-y-4 rounded-lg bg-background p-5" aria-labelledby="settings-payment">
+      <section className="space-y-4 panel p-5" aria-labelledby="settings-payment">
         <h2 id="settings-payment" className="text-lg font-bold">
           Payment
         </h2>

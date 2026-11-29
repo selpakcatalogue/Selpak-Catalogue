@@ -6,7 +6,7 @@ import { useShop } from "@/components/providers/shop-provider";
 import { updateProfile } from "@/lib/actions/account";
 import type { FormState } from "@/lib/validation";
 
-const field = "h-11 w-full rounded-md border border-input bg-background px-3 text-base aria-invalid:border-destructive";
+const field = "h-11 w-full rounded-md border border-input bg-card px-3 text-base aria-invalid:border-destructive";
 const labelClass = "mb-1 block text-sm font-semibold";
 const initial: FormState = { ok: false };
 

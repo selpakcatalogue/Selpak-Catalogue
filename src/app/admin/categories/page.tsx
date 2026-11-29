@@ -20,7 +20,7 @@ export default async function AdminCategories() {
     <div className="max-w-4xl space-y-6">
       <h1 className="text-2xl font-bold">Categories</h1>
 
-      <section className="rounded-lg bg-background p-5" aria-labelledby="new-category">
+      <section className="panel p-5" aria-labelledby="new-category">
         <h2 id="new-category" className="mb-4 text-lg font-bold">
           Add a category
         </h2>
@@ -32,13 +32,13 @@ export default async function AdminCategories() {
           Your categories
         </h2>
         {(categories ?? []).length === 0 ? (
-          <p className="rounded-lg bg-background p-5 text-sm text-muted-foreground">No categories yet. Add the first one above.</p>
+          <p className="panel p-5 text-sm text-muted-foreground">No categories yet. Add the first one above.</p>
         ) : (
           <ul className="space-y-3">
             {(categories ?? []).map((category) => {
               const count = category.products[0]?.count ?? 0;
               return (
-                <li key={category.id} className="rounded-lg bg-background p-5">
+                <li key={category.id} className="panel p-5">
                   <details>
                     <summary className="flex cursor-pointer flex-wrap items-center gap-4">
                       <Image src={imageUrl(category.image_path)} alt="" width={48} height={48} className="size-12 rounded bg-secondary object-contain" />

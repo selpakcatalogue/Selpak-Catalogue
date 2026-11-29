@@ -32,7 +32,7 @@ export function CancelOrder({ orderId }: { orderId: number }) {
       <button type="submit" disabled={pending} className="h-10 rounded-full bg-destructive px-5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60">
         {pending ? "Cancelling" : "Yes, cancel order"}
       </button>
-      <button type="button" onClick={() => setConfirming(false)} className="h-10 rounded-full px-4 text-sm font-semibold hover:bg-background">
+      <button type="button" onClick={() => setConfirming(false)} className="h-10 rounded-full px-4 text-sm font-semibold hover:bg-card">
         Keep order
       </button>
     </form>

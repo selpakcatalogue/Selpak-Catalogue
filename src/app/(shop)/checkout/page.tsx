@@ -44,7 +44,7 @@ async function CheckoutContent() {
         testMode={settings.payment_test_mode}
       />
 
-      <aside className="h-fit rounded-lg bg-secondary p-6 lg:sticky lg:top-36" aria-labelledby="checkout-summary">
+      <aside className="h-fit panel p-6 lg:sticky lg:top-36" aria-labelledby="checkout-summary">
         <div className="mb-4 flex items-baseline justify-between">
           <h2 id="checkout-summary" className="text-xl font-bold">
             Your order
@@ -58,7 +58,7 @@ async function CheckoutContent() {
             const image = [...product.product_images].sort((a, b) => a.sort_order - b.sort_order)[0];
             return (
               <li key={product.id} className="flex items-center gap-3 text-sm">
-                <Image src={imageUrl(image?.path)} alt="" width={48} height={48} className="size-12 shrink-0 rounded bg-background object-contain p-0.5" />
+                <Image src={imageUrl(image?.path)} alt="" width={48} height={48} className="size-12 shrink-0 rounded bg-card object-contain p-0.5" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{product.name}</span>
                   <span className="tabular text-muted-foreground">
@@ -93,7 +93,7 @@ export default function CheckoutPage() {
   return (
     <div className="shell py-8">
       <h1 className="mb-8 text-3xl font-bold sm:text-4xl">Checkout</h1>
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-lg bg-secondary" aria-busy="true" aria-label="Loading checkout" />}>
+      <Suspense fallback={<div className="h-96 animate-pulse panel" aria-busy="true" aria-label="Loading checkout" />}>
         <CheckoutContent />
       </Suspense>
     </div>

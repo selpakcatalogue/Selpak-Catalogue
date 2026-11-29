@@ -38,7 +38,7 @@ export function CheckoutForm({
           1. Delivery address
         </h2>
         {addresses.length === 0 ? (
-          <div className="rounded-lg bg-secondary p-6">
+          <div className="panel p-6">
             <p className="mb-4 text-sm text-muted-foreground">Add the address where we should deliver this order.</p>
             <AddressForm />
           </div>
@@ -63,7 +63,7 @@ export function CheckoutForm({
                 </div>
               </fieldset>
             </form>
-            <details className="mt-4 rounded-lg bg-secondary p-4" key={addresses.length}>
+            <details className="mt-4 panel p-4" key={addresses.length}>
               <summary className="cursor-pointer text-sm font-semibold text-primary">Deliver to a new address</summary>
               <div className="mt-4">
                 <AddressForm />
@@ -108,7 +108,7 @@ export function CheckoutForm({
             <label htmlFor="order-note" className="mb-1.5 block text-xl font-bold">
               3. Note for delivery <span className="text-base font-normal text-muted-foreground">(optional)</span>
             </label>
-            <textarea form="order-form" id="order-note" name="note" rows={2} maxLength={500} placeholder="Gate code, landmark or a good time to deliver" className="w-full max-w-xl rounded-md border border-input bg-background p-3 text-base" />
+            <textarea form="order-form" id="order-note" name="note" rows={2} maxLength={500} placeholder="Gate code, landmark or a good time to deliver" className="w-full max-w-xl rounded-md border border-input bg-card p-3 text-base" />
           </div>
 
           {state.message && !state.ok && (

@@ -51,12 +51,12 @@ export function CartView({ shippingFee, freeShippingMin }: { shippingFee: number
   }
 
   if (!ready || products === null) {
-    return <div className="h-64 animate-pulse rounded-lg bg-secondary" aria-busy="true" aria-label="Loading your cart" />;
+    return <div className="h-64 animate-pulse panel" aria-busy="true" aria-label="Loading your cart" />;
   }
 
   if (ids.length === 0) {
     return (
-      <div className="rounded-lg bg-secondary px-6 py-14 text-center">
+      <div className="panel px-6 py-14 text-center">
         <p className="font-heading text-2xl font-semibold">Your cart is empty</p>
         <p className="mt-2 text-muted-foreground">Add a few things for your home and they will show up here.</p>
         <Link href="/shop" className="mt-6 inline-flex h-12 items-center rounded-full bg-primary px-7 font-semibold text-primary-foreground hover:bg-primary/90">
@@ -91,7 +91,7 @@ export function CartView({ shippingFee, freeShippingMin }: { shippingFee: number
           </div>
         )}
 
-        <ul className="divide-y border-y">
+        <ul className="panel divide-y px-4">
           {rows.map(({ product, quantity }) => {
             const title = productTitle(product.name, product.size_label);
             const max = Math.min(product.stock, MAX_QUANTITY);
@@ -136,7 +136,7 @@ export function CartView({ shippingFee, freeShippingMin }: { shippingFee: number
         </ul>
       </div>
 
-      <aside className="h-fit rounded-lg bg-secondary p-6 lg:sticky lg:top-36" aria-labelledby="summary-heading">
+      <aside className="h-fit panel p-6 lg:sticky lg:top-36" aria-labelledby="summary-heading">
         <h2 id="summary-heading" className="text-xl font-bold">
           Order summary
         </h2>

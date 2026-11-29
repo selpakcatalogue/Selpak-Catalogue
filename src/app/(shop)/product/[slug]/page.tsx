@@ -98,7 +98,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
           )}
 
           <PriceTag mrp={product.mrp} price={product.price} size="lg" className="mt-6" />
-          <p className="mt-2 text-sm text-muted-foreground">Price includes all taxes.</p>
+          {product.price < product.mrp && <p className="mt-2 text-sm text-muted-foreground">Price includes all taxes.</p>}
 
           {lowStock && (
             <p className="mt-4 text-sm font-semibold text-warning" role="status">
@@ -157,7 +157,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
 function ProductSkeleton() {
   return (
     <div className="grid gap-10 md:grid-cols-2" aria-busy="true" aria-label="Loading product">
-      <div className="aspect-square rounded-lg bg-secondary" />
+      <div className="aspect-square panel" />
       <div className="space-y-4">
         <div className="h-10 w-3/4 rounded bg-secondary" />
         <div className="h-6 w-1/3 rounded bg-secondary" />

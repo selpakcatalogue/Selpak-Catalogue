@@ -77,7 +77,7 @@ async function OrderContent({ params, searchParams }: Pick<PageProps<"/account/o
       )}
 
       {(order.courier || order.tracking_number) && (
-        <p className="rounded-lg bg-secondary p-4 text-sm">
+        <p className="panel p-4 text-sm">
           Shipped{order.courier ? ` with ${order.courier}` : ""}
           {order.tracking_number ? `, tracking number ${order.tracking_number}` : ""}.{" "}
           {order.tracking_url && (
@@ -93,7 +93,7 @@ async function OrderContent({ params, searchParams }: Pick<PageProps<"/account/o
           <h2 id="items-heading" className="mb-3 text-lg font-bold">
             Items
           </h2>
-          <ul className="divide-y border-y">
+          <ul className="panel divide-y px-4">
             {order.order_items.map((item) => (
               <li key={item.id} className="flex items-center gap-4 py-4">
                 <Image src={imageUrl(item.image_path)} alt="" width={64} height={64} className="size-16 shrink-0 rounded-md bg-secondary object-contain p-1" />
@@ -123,7 +123,7 @@ async function OrderContent({ params, searchParams }: Pick<PageProps<"/account/o
           </ul>
         </section>
 
-        <aside className="h-fit space-y-6 rounded-lg bg-secondary p-6">
+        <aside className="h-fit space-y-6 panel p-6">
           <div>
             <h2 className="mb-2 font-bold">Payment</h2>
             <dl className="tabular space-y-1.5 text-sm">
@@ -171,7 +171,7 @@ async function OrderContent({ params, searchParams }: Pick<PageProps<"/account/o
 
 export default function OrderPage({ params, searchParams }: PageProps<"/account/orders/[id]">) {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-lg bg-secondary" aria-busy="true" aria-label="Loading the order" />}>
+    <Suspense fallback={<div className="h-96 animate-pulse panel" aria-busy="true" aria-label="Loading the order" />}>
       <OrderContent params={params} searchParams={searchParams} />
     </Suspense>
   );

@@ -26,7 +26,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const settings = await getSettings();
   return (
     <div className="flex min-h-full flex-1 flex-col bg-sidebar">
-      <header className="shelf sticky top-0 z-30 bg-background">
+      <header className="glass sticky top-0 z-30">
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-4 px-4">
           <Link href="/admin" className="font-heading text-lg font-bold text-rail">
             {settings.store_name} <span className="font-sans text-sm font-medium text-muted-foreground">admin</span>
@@ -41,7 +41,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           </div>
         </div>
       </header>
-      <Suspense fallback={<div className="mx-auto w-full max-w-7xl px-4 py-6"><div className="h-96 animate-pulse rounded-lg bg-secondary" aria-busy="true" aria-label="Loading the admin panel" /></div>}>
+      <Suspense fallback={<div className="mx-auto w-full max-w-7xl px-4 py-6"><div className="h-96 animate-pulse panel" aria-busy="true" aria-label="Loading the admin panel" /></div>}>
         <Guarded>{children}</Guarded>
       </Suspense>
     </div>

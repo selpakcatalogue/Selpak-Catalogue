@@ -7,44 +7,38 @@ import { AddToCart } from "./add-to-cart";
 import { PriceTag } from "./price-tag";
 import { WishlistButton } from "./wishlist-button";
 
-/** One product standing on the shelf: photo, rail, price tag clipped to the rail, then name and button. */
+/** Product card: photo in a pale blue well, offer badge, name, pack size, then price and the Add button. */
 export function ProductTile({ product, eager = false }: { product: ProductSummary; eager?: boolean }) {
   const title = productTitle(product.name, product.size_label);
   const soldOut = product.stock <= 0;
 
   return (
-    <li className="group relative flex flex-col">
-      <div className="shelf relative bg-background px-3 pt-3">
-        <Link href={`/product/${product.slug}`} className="block" tabIndex={-1} aria-hidden>
+    <li className="pcard">
+      <div className="media-well relative aspect-[4/3]">
+        {/* The photo always fits inside the well, whatever its shape. */}
+        <Link href={`/product/${product.slug}`} className="absolute inset-[18px]" tabIndex={-1} aria-hidden>
           <Image
             src={imageUrl(product.image?.path)}
             alt=""
-            width={320}
-            height={320}
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 240px"
+            fill
+            sizes="(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 260px"
             loading={eager ? "eager" : "lazy"}
-            className={cn("mx-auto aspect-square w-full max-w-60 object-contain transition-transform duration-200 group-hover:-translate-y-1", soldOut && "opacity-50 grayscale")}
+            className={cn("object-contain", soldOut && "opacity-50 grayscale")}
           />
         </Link>
-        {product.badge && (
-          <span className="absolute left-2 top-2 rounded-sm bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">
-            {product.badge}
-          </span>
-        )}
+        {product.badge && <span className="badge-pill absolute left-2.5 top-2.5">{product.badge}</span>}
         <WishlistButton productId={product.id} name={title} className="absolute right-2 top-2" />
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 px-3 pb-4">
-        <PriceTag mrp={product.mrp} price={product.price} className="-mt-1.5" />
-        <h3 className="text-sm font-semibold leading-snug" style={{ fontFamily: "var(--font-body)", letterSpacing: 0 }}>
-          <Link href={`/product/${product.slug}`} className="hover:text-primary hover:underline">
-            {product.name}
+      <div className="flex flex-1 flex-col gap-1.5 p-3.5">
+        <h3 className="text-[15px] font-semibold leading-snug">
+          <Link href={`/product/${product.slug}`} className="text-ink hover:text-blue-700 hover:no-underline">
+            {product.brand ? `${product.brand} ${product.name}` : product.name}
           </Link>
         </h3>
-        <p className="text-xs text-muted-foreground">
-          {[product.size_label, product.brand].filter(Boolean).join(", ")}
-        </p>
-        <div className="mt-auto pt-1">
+        <p className="text-[13px] text-muted-foreground">{product.size_label}</p>
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
+          <PriceTag mrp={product.mrp} price={product.price} />
           <AddToCart productId={product.id} name={title} stock={product.stock} />
         </div>
       </div>
@@ -52,10 +46,10 @@ export function ProductTile({ product, eager = false }: { product: ProductSummar
   );
 }
 
-/** A grid of products. Tiles touch each other so their rails join into one long shelf per row. */
+/** A grid of product cards: 2 across on phones, 3 on tablets, 4 on desktop. */
 export function ProductShelf({ products, eagerCount = 0, className }: { products: ProductSummary[]; eagerCount?: number; className?: string }) {
   return (
-    <ul className={cn("grid grid-cols-2 gap-y-8 sm:grid-cols-3 lg:grid-cols-4", className)}>
+    <ul className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4", className)}>
       {products.map((product, index) => (
         <ProductTile key={product.id} product={product} eager={index < eagerCount} />
       ))}

@@ -27,7 +27,7 @@ async function OrdersContent() {
 
   if (orders.length === 0) {
     return (
-      <div className="rounded-lg bg-secondary px-6 py-14 text-center">
+      <div className="panel px-6 py-14 text-center">
         <p className="font-heading text-2xl font-semibold">No orders yet</p>
         <p className="mt-2 text-muted-foreground">When you place an order, you can follow it here.</p>
         <Link href="/shop" className="mt-6 inline-flex h-12 items-center rounded-full bg-primary px-7 font-semibold text-primary-foreground hover:bg-primary/90">
@@ -38,7 +38,7 @@ async function OrdersContent() {
   }
 
   return (
-    <ul className="divide-y border-y">
+    <ul className="panel divide-y px-4">
       {orders.map((order) => {
         const items = order.order_items.reduce((sum, item) => sum + item.quantity, 0);
         return (
@@ -66,7 +66,7 @@ export default function OrdersPage() {
   return (
     <>
       <h1 className="mb-5 text-2xl font-bold sm:text-3xl">My orders</h1>
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-secondary" aria-busy="true" aria-label="Loading your orders" />}>
+      <Suspense fallback={<div className="h-64 animate-pulse panel" aria-busy="true" aria-label="Loading your orders" />}>
         <OrdersContent />
       </Suspense>
     </>

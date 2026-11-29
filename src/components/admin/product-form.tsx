@@ -48,7 +48,7 @@ export function ProductForm({
       <form action={action} noValidate className="space-y-6">
         {product.id && <input type="hidden" name="id" value={product.id} />}
 
-        <section className="grid gap-4 rounded-lg bg-background p-5 sm:grid-cols-2" aria-labelledby="basics-heading">
+        <section className="grid gap-4 panel p-5 sm:grid-cols-2" aria-labelledby="basics-heading">
           <h2 id="basics-heading" className="text-lg font-bold sm:col-span-2">
             What is it?
           </h2>
@@ -78,7 +78,7 @@ export function ProductForm({
           </Field>
         </section>
 
-        <section className="grid gap-4 rounded-lg bg-background p-5 sm:grid-cols-3" aria-labelledby="price-heading">
+        <section className="grid gap-4 panel p-5 sm:grid-cols-3" aria-labelledby="price-heading">
           <h2 id="price-heading" className="text-lg font-bold sm:col-span-3">
             Price and stock
           </h2>
@@ -89,7 +89,7 @@ export function ProductForm({
           <Field name="barcode" label="Barcode" state={state} defaultValue={product.barcode} maxLength={20} inputMode="numeric" hint="Optional." />
         </section>
 
-        <section className="space-y-4 rounded-lg bg-background p-5" aria-labelledby="photos-heading">
+        <section className="space-y-4 panel p-5" aria-labelledby="photos-heading">
           <h2 id="photos-heading" className="text-lg font-bold">
             Photos
           </h2>
@@ -108,7 +108,7 @@ export function ProductForm({
           <Field name="images" label={product.images.length > 0 ? "Add more photos" : "Add photos"} state={state} type="file" accept="image/png,image/jpeg,image/webp" multiple hint="PNG, JPG or WebP, up to 3 MB each, at most 6 per product. The first photo is the main one." />
         </section>
 
-        <section className="space-y-4 rounded-lg bg-background p-5" aria-labelledby="visibility-heading">
+        <section className="space-y-4 panel p-5" aria-labelledby="visibility-heading">
           <h2 id="visibility-heading" className="text-lg font-bold">
             Visibility
           </h2>
@@ -127,7 +127,7 @@ export function ProductForm({
       </form>
 
       {editing && (
-        <form action={deleteProduct} className="rounded-lg bg-background p-5">
+        <form action={deleteProduct} className="panel p-5">
           <input type="hidden" name="id" value={product.id} />
           <h2 className="mb-2 text-lg font-bold">Delete this product</h2>
           <p className="mb-3 text-sm text-muted-foreground">Past orders keep their record of it. To stop selling for a while, switch off On sale instead.</p>

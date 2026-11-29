@@ -49,7 +49,7 @@ async function PayContent({ params, searchParams }: Pick<PageProps<"/checkout/pa
         </p>
       )}
 
-      <div className="mt-6 rounded-lg bg-secondary p-6">
+      <div className="mt-6 panel p-6">
         <p className="text-sm text-muted-foreground">Amount to pay</p>
         <p className="tabular font-heading text-4xl font-bold">{formatPrice(Number(order.total))}</p>
 
@@ -63,7 +63,7 @@ async function PayContent({ params, searchParams }: Pick<PageProps<"/checkout/pa
               <button type="submit" name="result" value="success" className="h-12 w-full rounded-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90">
                 Pay {formatPrice(Number(order.total))} (test)
               </button>
-              <button type="submit" name="result" value="failure" className="h-12 w-full rounded-full border border-input bg-background font-semibold hover:bg-accent">
+              <button type="submit" name="result" value="failure" className="h-12 w-full rounded-full border border-input bg-card font-semibold hover:bg-accent">
                 Simulate a failed payment
               </button>
             </form>
@@ -85,7 +85,7 @@ async function PayContent({ params, searchParams }: Pick<PageProps<"/checkout/pa
 export default function PayPage({ params, searchParams }: PageProps<"/checkout/pay/[id]">) {
   return (
     <div className="shell py-10">
-      <Suspense fallback={<div className="mx-auto h-72 max-w-md animate-pulse rounded-lg bg-secondary" aria-busy="true" aria-label="Loading payment" />}>
+      <Suspense fallback={<div className="mx-auto h-72 max-w-md animate-pulse panel" aria-busy="true" aria-label="Loading payment" />}>
         <PayContent params={params} searchParams={searchParams} />
       </Suspense>
     </div>

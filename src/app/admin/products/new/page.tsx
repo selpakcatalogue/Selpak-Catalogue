@@ -14,7 +14,7 @@ export default async function NewProductPage() {
 
   if ((categories ?? []).length === 0) {
     return (
-      <div className="rounded-lg bg-background px-6 py-12 text-center">
+      <div className="panel px-6 py-12 text-center">
         <h1 className="text-2xl font-bold">Add a category first</h1>
         <p className="mt-2 text-sm text-muted-foreground">Every product belongs to a category, and there are none yet.</p>
         <Link href="/admin/categories" className="mt-5 inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground">

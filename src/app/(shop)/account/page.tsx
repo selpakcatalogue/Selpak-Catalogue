@@ -81,7 +81,7 @@ async function AccountContent() {
           ))}
         </ul>
 
-        <div className="mt-8 max-w-2xl rounded-lg bg-secondary p-6">
+        <div className="mt-8 max-w-2xl panel p-6">
           <h3 className="mb-4 text-lg font-bold">Add a new address</h3>
           <AddressForm />
         </div>
@@ -92,7 +92,7 @@ async function AccountContent() {
 
 export default function AccountPage() {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-lg bg-secondary" aria-busy="true" aria-label="Loading your account" />}>
+    <Suspense fallback={<div className="h-96 animate-pulse panel" aria-busy="true" aria-label="Loading your account" />}>
       <AccountContent />
     </Suspense>
   );

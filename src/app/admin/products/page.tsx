@@ -44,7 +44,7 @@ export default async function AdminProducts({ searchParams }: PageProps<"/admin/
         </p>
       )}
 
-      <form className="flex flex-wrap items-end gap-3 rounded-lg bg-background p-4" role="search">
+      <form className="flex flex-wrap items-end gap-3 panel p-4" role="search">
         <div className="min-w-48 flex-1">
           <label htmlFor="product-search" className="mb-1 block text-sm font-semibold">
             Search by name
@@ -74,12 +74,12 @@ export default async function AdminProducts({ searchParams }: PageProps<"/admin/
           Could not load products. Reload the page to try again.
         </p>
       ) : (products ?? []).length === 0 ? (
-        <div className="rounded-lg bg-background px-6 py-12 text-center">
+        <div className="panel px-6 py-12 text-center">
           <p className="font-heading text-xl font-semibold">{q || categoryId ? "No products match" : "No products yet"}</p>
           <p className="mt-2 text-sm text-muted-foreground">{q || categoryId ? "Try another search." : "Add your first product and it goes live on the store straight away."}</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg bg-background">
+        <div className="overflow-x-auto panel">
           <table className="w-full min-w-[46rem] text-sm">
             <caption className="sr-only">Products</caption>
             <thead>

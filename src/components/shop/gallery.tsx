@@ -14,7 +14,7 @@ export function Gallery({ images, title }: { images: ProductImage[]; title: stri
 
   return (
     <div>
-      <div className="shelf bg-secondary p-6">
+      <div className="media-well rounded-xl border p-6 sm:p-10">
         <Image
           src={imageUrl(current.path)}
           alt={current.alt ?? title}
@@ -34,7 +34,7 @@ export function Gallery({ images, title }: { images: ProductImage[]; title: stri
                 onClick={() => setActive(index)}
                 aria-label={`Show photo ${index + 1}`}
                 aria-current={index === active}
-                className={cn("rounded-md border-2 bg-secondary p-1", index === active ? "border-primary" : "border-transparent")}
+                className={cn("rounded-md border-[1.5px] bg-card p-1.5", index === active ? "border-primary" : "border-input")}
               >
                 <Image src={imageUrl(image.path)} alt="" width={72} height={72} className="size-16 object-contain" />
               </button>

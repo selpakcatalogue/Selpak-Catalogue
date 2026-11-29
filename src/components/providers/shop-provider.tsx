@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { useHydrated } from "@/lib/use-hydrated";
 
 /** productId → quantity */
 type Lines = Record<number, number>;
@@ -29,6 +30,19 @@ interface ShopContextValue {
 const STORAGE_KEY = "hs.cart.v1";
 export const MAX_QUANTITY = 50;
 const ShopContext = createContext<ShopContextValue | null>(null);
+
+interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+}
+
+function deferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
 
 function readLocal(): Lines {
   try {
@@ -95,6 +109,11 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   const [wishlist, setWishlist] = useState<number[]>([]);
   const userRef = useRef<string | null | undefined>(undefined);
   const pendingRef = useRef<Promise<void>>(Promise.resolve());
+  // What the wishlist toggle needs, kept outside React state so a click never works from an old copy:
+  // "loaded" settles once the session and the saved lists have been read; "wishlist" is always the latest list.
+  const accountRef = useRef<{ loaded: Deferred<{ userId: string | null }>; wishlist: number[] } | null>(null);
+  // Created on first use. Only read inside callbacks and effects, never while rendering.
+  const getAccount = useCallback(() => (accountRef.current ??= { loaded: deferred<{ userId: string | null }>(), wishlist: [] }), []);
 
   const loadAccount = useCallback(
     async (uid: string) => {
@@ -104,9 +123,11 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
         supabase.from("wishlist_items").select("product_id"),
       ]);
       setLines(merged);
-      setWishlist((wishRows ?? []).map((row) => row.product_id));
+      const account = getAccount();
+      account.wishlist = (wishRows ?? []).map((row) => row.product_id);
+      setWishlist(account.wishlist);
     },
-    [supabase],
+    [supabase, getAccount],
   );
 
   useEffect(() => {
@@ -116,19 +137,25 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       userRef.current = uid;
       // Supabase asks us not to call it from inside this callback, so defer.
       setTimeout(async () => {
+        const account = getAccount();
         setUserId(uid);
         setEmail(session?.user?.email ?? null);
         if (uid) {
           await loadAccount(uid);
         } else {
           setLines(readLocal());
+          account.wishlist = [];
           setWishlist([]);
         }
         setReady(true);
+        // Answer anyone waiting, and keep the answer current after a later sign-in or sign-out.
+        account.loaded.resolve({ userId: uid });
+        account.loaded = deferred<{ userId: string | null }>();
+        account.loaded.resolve({ userId: uid });
       }, 0);
     });
     return () => data.subscription.unsubscribe();
-  }, [supabase, loadAccount]);
+  }, [supabase, loadAccount, getAccount]);
 
   const save = useCallback(
     async (productId: number, quantity: number) => {
@@ -186,22 +213,27 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
 
   const toggleWishlist = useCallback(
     async (productId: number) => {
-      // A click can arrive before the saved session has been read; ask Supabase directly in that case.
-      const uid = userId ?? (await supabase.auth.getSession()).data.session?.user.id ?? null;
+      // A click can arrive before the session and the saved wishlist have loaded. Wait for that first,
+      // otherwise the late-arriving list would overwrite this change.
+      const account = getAccount();
+      const { userId: uid } = await account.loaded.promise;
       if (!uid) return "login" as const;
-      const has = wishlist.includes(productId);
-      setWishlist(has ? wishlist.filter((id) => id !== productId) : [...wishlist, productId]);
+      const has = account.wishlist.includes(productId);
+      // Save first, show it after. The heart only turns on once the account really has the product,
+      // so leaving the page straight after a tap cannot lose it.
       const { error } = has
         ? await supabase.from("wishlist_items").delete().eq("user_id", uid).eq("product_id", productId)
-        : await supabase.from("wishlist_items").upsert({ user_id: uid, product_id: productId }, { onConflict: "user_id,product_id", ignoreDuplicates: true });
-      if (error) {
-        setWishlist(wishlist);
+        : await supabase.from("wishlist_items").insert({ user_id: uid, product_id: productId });
+      // 23505 = already saved (for example from another tab). That is the result the customer wanted.
+      if (error && !(error.code === "23505" && !has)) {
         toast.error("Could not update your wishlist. Try again.");
         return "error" as const;
       }
+      account.wishlist = has ? account.wishlist.filter((id) => id !== productId) : [...account.wishlist.filter((id) => id !== productId), productId];
+      setWishlist(account.wishlist);
       return has ? ("removed" as const) : ("added" as const);
     },
-    [supabase, userId, wishlist],
+    [supabase, getAccount],
   );
 
   const signOut = useCallback(async () => {
@@ -232,8 +264,19 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }
 
+const NO_LINES: Lines = {};
+const NO_WISHLIST: number[] = [];
+
+/**
+ * Cart, wishlist and session for any component.
+ * While React is still attaching to the server's HTML it reports an empty, signed-out state,
+ * exactly what the server rendered. Parts of a page are attached at different moments, and
+ * without this a late part would see the loaded cart and no longer match its HTML.
+ */
 export function useShop(): ShopContextValue {
   const value = useContext(ShopContext);
+  const hydrated = useHydrated();
   if (!value) throw new Error("useShop must be used inside <ShopProvider>");
-  return value;
+  if (hydrated) return value;
+  return { ...value, ready: false, userId: null, email: null, lines: NO_LINES, count: 0, wishlist: NO_WISHLIST };
 }

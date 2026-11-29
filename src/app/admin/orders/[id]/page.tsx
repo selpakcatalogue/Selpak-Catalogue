@@ -42,7 +42,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
 
       <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
-          <section className="rounded-lg bg-background p-5" aria-labelledby="order-items">
+          <section className="panel p-5" aria-labelledby="order-items">
             <h2 id="order-items" className="mb-3 text-lg font-bold">
               Items to pack
             </h2>
@@ -78,7 +78,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
             <p className="mt-2 text-sm font-medium">{paymentLabel(order.payment_method, order.payment_status)}</p>
           </section>
 
-          <section className="grid gap-6 rounded-lg bg-background p-5 sm:grid-cols-2" aria-labelledby="deliver-to">
+          <section className="grid gap-6 panel p-5 sm:grid-cols-2" aria-labelledby="deliver-to">
             <div>
               <h2 id="deliver-to" className="mb-2 text-lg font-bold">
                 Deliver to
@@ -115,7 +115,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
             </div>
           </section>
 
-          <section className="rounded-lg bg-background p-5" aria-labelledby="order-history">
+          <section className="panel p-5" aria-labelledby="order-history">
             <h2 id="order-history" className="mb-3 text-lg font-bold">
               History
             </h2>
@@ -134,13 +134,13 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
         </div>
 
         <div className="space-y-6">
-          <section className="rounded-lg bg-background p-5" aria-labelledby="order-update">
+          <section className="panel p-5" aria-labelledby="order-update">
             <h2 id="order-update" className="mb-3 text-lg font-bold">
               Update status
             </h2>
             <OrderStatusForm key={order.status} orderId={order.id} status={order.status} />
           </section>
-          <section className="rounded-lg bg-background p-5" aria-labelledby="order-courier">
+          <section className="panel p-5" aria-labelledby="order-courier">
             <h2 id="order-courier" className="mb-3 text-lg font-bold">
               Courier details
             </h2>

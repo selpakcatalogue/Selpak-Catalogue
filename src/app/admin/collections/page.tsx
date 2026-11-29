@@ -21,7 +21,7 @@ export default async function AdminCollections() {
         <p className="mt-1 text-sm text-muted-foreground">Each shelf is a row of products on the home page, like Popular right now. You choose the title and the products.</p>
       </div>
 
-      <section className="rounded-lg bg-background p-5" aria-labelledby="new-shelf">
+      <section className="panel p-5" aria-labelledby="new-shelf">
         <h2 id="new-shelf" className="mb-4 text-lg font-bold">
           Add a shelf
         </h2>
@@ -33,14 +33,14 @@ export default async function AdminCollections() {
           Your shelves
         </h2>
         {(collections ?? []).length === 0 ? (
-          <p className="rounded-lg bg-background p-5 text-sm text-muted-foreground">No shelves yet. Add one above and it appears on the home page.</p>
+          <p className="panel p-5 text-sm text-muted-foreground">No shelves yet. Add one above and it appears on the home page.</p>
         ) : (
           <ul className="space-y-3">
             {(collections ?? []).map((collection) => {
               const ids = [...collection.collection_products].sort((a, b) => a.sort_order - b.sort_order).map((cp) => cp.product_id);
               const visible = collection.is_active && collection.show_on_home;
               return (
-                <li key={collection.id} className="rounded-lg bg-background p-5">
+                <li key={collection.id} className="panel p-5">
                   <details>
                     <summary className="flex cursor-pointer flex-wrap items-center gap-4">
                       <span className="flex-1">
