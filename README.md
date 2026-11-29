@@ -1,36 +1,94 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Household Store
 
-## Getting Started
+An online store for everyday home products (B2C). The store owner adds categories, products, photos,
+prices and stock from an admin panel, and shoppers see the change straight away. No developer is needed
+to list a product.
 
-First, run the development server:
+Built with Next.js 16 (App Router, TypeScript), Tailwind CSS 4, shadcn/ui, Supabase (Postgres, Auth,
+Storage) and Playwright. Designed to be hosted on Vercel.
+
+## What works today
+
+**Shoppers**
+
+- Home page with categories and product shelves chosen by the admin
+- All products, category pages, search, filters (category, brand, price, in stock) and sorting
+- Product page with photos, MRP, selling price, discount and stock
+- Cart (kept in the browser for guests, in the account after sign-in) and wishlist
+- Register, sign in, profile and delivery addresses
+- Checkout with cash on delivery or online payment in **test mode**
+- Order page with progress, history, courier details and cancel-before-packing
+
+**Store owner (admin panel at `/admin`)**
+
+- Dashboard: orders to handle, sales, low stock
+- Products: add, edit, hide, delete, several photos, MRP and selling price, stock, offer label
+- Categories and home page shelves
+- Orders: status changes, notes, courier and tracking link
+- Customers, and who is staff or admin
+- Store settings: name, home page text, delivery charge, payment options
+
+**Not connected yet (room is left for them):** a real payment gateway, a shipping API, SMS or email
+notifications, coupons.
+
+## Run it on your computer
+
+You need Node.js 20.9 or newer.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # then fill in the two Supabase values
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`.env.local` holds the Supabase project URL and the **publishable** key. Both are safe in the browser;
+the database decides what each visitor may read or change. Never put a secret key in a variable that
+starts with `NEXT_PUBLIC_`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Database
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The SQL lives in `supabase/migrations/`. Apply the files in order to a new Supabase project.
+Every table has Row Level Security. Orders are created by database functions, so prices, delivery
+charge and stock are always worked out on the server and cannot be changed from the browser.
 
-## Learn More
+To make someone an admin, add a row for them in `user_roles` (role `admin` or `staff`) from the
+Supabase SQL editor. After the first admin exists, roles can be changed from **Admin → Customers**.
 
-To learn more about Next.js, take a look at the following resources:
+For customers to register with any email address, either switch off **Confirm email** in Supabase
+(Authentication → Sign In / Providers → Email) or connect your own SMTP sender. Supabase's built-in
+sender only delivers to members of the Supabase project.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Checks
 
-## Deploy on Vercel
+```bash
+npm run typecheck   # TypeScript
+npm run lint        # ESLint
+npm run build       # production build
+npm run test:e2e    # 18 browser tests against a production build
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The browser tests sign in with two test accounts. Put their logins in `.test-accounts.local`
+(this file is git-ignored):
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+customer=<test customer email>
+password=<password>
+admin=<test admin email>
+admin_password=<password>
+```
+
+Tests use Microsoft Edge by default. Set `PW_CHANNEL=chrome` to use Chrome.
+
+## Folders
+
+```
+src/app/(shop)/      storefront pages
+src/app/admin/       admin panel
+src/components/      shop, account, admin and shared UI components
+src/lib/             Supabase clients, catalogue reads, server actions, validation
+supabase/migrations/ database schema, policies and functions
+e2e/                 Playwright tests
+docs/                architecture and roadmap
+```

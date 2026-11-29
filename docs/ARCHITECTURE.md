@@ -94,6 +94,16 @@ docs/                yeh file
 | 8 | Live | Vercel par deploy |
 | Baad me | | Asli payment gateway, shipping API, coupon, SMS/email |
 
+**Haal (29 November 2026):** step 0 se 7 ho gaye (18 browser test production build par pass). Step 8 (Vercel par live) baaki.
+
+Live karne se pehle Supabase dashboard me do cheezein:
+
+1. Authentication → Sign In / Providers → Email → **Confirm email** band karo, ya apna SMTP jodo.
+   Iske bina naye customer register nahi kar paate (Supabase ka apna email sirf project ke member ko jaata hai).
+2. Authentication → URL Configuration → **Site URL** me live site ka address daalo.
+
+Vercel par teen env variable: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`.
+
 ## 7. Suraksha ke niyam
 
 - Har table par RLS; naye table ke saath grant aur policy ek hi migration me.

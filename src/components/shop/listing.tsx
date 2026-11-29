@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getBrands, getCategories, getProducts } from "@/lib/catalog";
 import type { ProductFilter, ProductSort } from "@/lib/types";
+import { FilterPanel } from "./filter-panel";
 import { ProductShelf } from "./product-shelf";
 import { SortSelect } from "./sort-select";
 
@@ -86,10 +87,13 @@ export async function Listing({
   };
 
   const filtered = Boolean(q || (!fixedCategorySlug && category) || selectedBrands.length || minPrice !== undefined || maxPrice !== undefined || inStock);
+  const activeCount =
+    (!fixedCategorySlug && category ? 1 : 0) + selectedBrands.length + (minPrice !== undefined || maxPrice !== undefined ? 1 : 0) + (inStock ? 1 : 0) + (sort !== "featured" ? 1 : 0);
 
   return (
     <div className="grid gap-8 lg:grid-cols-[15rem_1fr]">
-      <form action={basePath} className="space-y-5 lg:sticky lg:top-36 lg:self-start" aria-label="Filter products">
+      <FilterPanel activeCount={activeCount}>
+      <form action={basePath} className="space-y-5" aria-label="Filter products">
         {q && <input type="hidden" name="q" value={q} />}
 
         {!fixedCategorySlug && (
@@ -160,6 +164,7 @@ export async function Listing({
           )}
         </div>
       </form>
+      </FilterPanel>
 
       <section aria-live="polite">
         <p className="mb-4 text-sm text-muted-foreground" role="status">

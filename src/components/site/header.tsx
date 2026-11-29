@@ -18,7 +18,7 @@ export async function Header() {
       </a>
       <div className="shell flex h-16 items-center gap-3">
         <MobileMenu categories={categories} storeName={settings.store_name} />
-        <Link href="/" className="font-heading text-xl font-bold tracking-tight text-rail sm:text-2xl">
+        <Link href="/" className="whitespace-nowrap font-heading text-lg font-bold tracking-tight text-rail sm:text-2xl">
           {settings.store_name}
         </Link>
 
