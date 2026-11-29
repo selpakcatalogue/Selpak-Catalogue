@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN, CUSTOMER, emptyCart, ensureAddress, expectCartCount, signIn, signInAdmin, visible, watchConsole } from "./helpers";
+import { ADMIN, adminUrl, CUSTOMER, emptyCart, ensureAddress, expectCartCount, signIn, signInAdmin, visible, watchConsole } from "./helpers";
 
 test.describe.serial("shopping", () => {
   test.beforeAll(async ({ browser }) => {
@@ -125,7 +125,7 @@ test.describe.serial("shopping", () => {
     // The admin makes sure the test coupon exists and is switched on: 10% off, up to ₹30, orders of ₹100 or more.
     const admin = await (await browser.newContext({ baseURL: test.info().project.use.baseURL })).newPage();
     await signInAdmin(admin, ADMIN);
-    await admin.goto("/admin/coupons");
+    await admin.goto(adminUrl("/admin/coupons"));
     const row = visible(admin.locator("li", { has: admin.locator("summary", { hasText: "E2ETEST" }) }));
     if ((await row.count()) === 0) {
       const form = admin.locator('section[aria-labelledby="new-coupon"]');
