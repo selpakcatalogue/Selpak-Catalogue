@@ -111,9 +111,17 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   const pendingRef = useRef<Promise<void>>(Promise.resolve());
   // What the wishlist toggle needs, kept outside React state so a click never works from an old copy:
   // "loaded" settles once the session and the saved lists have been read; "wishlist" is always the latest list.
-  const accountRef = useRef<{ loaded: Deferred<{ userId: string | null }>; wishlist: number[] } | null>(null);
+  // "lines" is the latest cart, so a change never works from an old copy.
+  const accountRef = useRef<{ loaded: Deferred<{ userId: string | null }>; wishlist: number[]; lines: Lines } | null>(null);
   // Created on first use. Only read inside callbacks and effects, never while rendering.
-  const getAccount = useCallback(() => (accountRef.current ??= { loaded: deferred<{ userId: string | null }>(), wishlist: [] }), []);
+  const getAccount = useCallback(() => (accountRef.current ??= { loaded: deferred<{ userId: string | null }>(), wishlist: [], lines: {} }), []);
+  const commitLines = useCallback(
+    (next: Lines) => {
+      getAccount().lines = next;
+      setLines(next);
+    },
+    [getAccount],
+  );
 
   const loadAccount = useCallback(
     async (uid: string) => {
@@ -122,12 +130,12 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
         mergeLocalCartToAccount(supabase, uid),
         supabase.from("wishlist_items").select("product_id"),
       ]);
-      setLines(merged);
+      commitLines(merged);
       const account = getAccount();
       account.wishlist = (wishRows ?? []).map((row) => row.product_id);
       setWishlist(account.wishlist);
     },
-    [supabase, getAccount],
+    [supabase, getAccount, commitLines],
   );
 
   useEffect(() => {
@@ -143,7 +151,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
         if (uid) {
           await loadAccount(uid);
         } else {
-          setLines(readLocal());
+          commitLines(readLocal());
           account.wishlist = [];
           setWishlist([]);
         }
@@ -155,29 +163,38 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       }, 0);
     });
     return () => data.subscription.unsubscribe();
-  }, [supabase, loadAccount, getAccount]);
+  }, [supabase, loadAccount, getAccount, commitLines]);
 
+  /**
+   * Changes one cart line. `quantity` may be a number or a function of the current quantity.
+   * Waits until the saved cart has loaded, so a tap made while the page is still opening is
+   * never overwritten by the cart arriving a moment later.
+   */
   const save = useCallback(
-    async (productId: number, quantity: number) => {
-      const previous = lines;
-      const next = { ...lines };
-      if (quantity <= 0) delete next[productId];
-      else next[productId] = Math.min(quantity, MAX_QUANTITY);
-      setLines(next);
+    async (productId: number, quantity: number | ((current: number) => number)) => {
+      const account = getAccount();
+      const { userId: uid } = await account.loaded.promise;
+      const previous = account.lines;
+      const wanted = typeof quantity === "function" ? quantity(previous[productId] ?? 0) : quantity;
+      const next = { ...previous };
+      if (wanted <= 0) delete next[productId];
+      else next[productId] = Math.min(wanted, MAX_QUANTITY);
+      commitLines(next);
 
-      if (!userId) {
+      if (!uid) {
         writeLocal(next);
         return;
       }
+      const userId = uid;
       const write = (async () => {
         const { error } =
-          quantity <= 0
+          wanted <= 0
             ? await supabase.from("cart_items").delete().eq("user_id", userId).eq("product_id", productId)
             : await supabase
                 .from("cart_items")
                 .upsert({ user_id: userId, product_id: productId, quantity: next[productId] }, { onConflict: "user_id,product_id" });
         if (error) {
-          setLines(previous);
+          commitLines(previous);
           toast.error("Could not update your cart. Check your connection and try again.");
         }
       })();
@@ -185,22 +202,19 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       pendingRef.current = pendingRef.current.then(() => write);
       await write;
     },
-    [lines, supabase, userId],
+    [supabase, getAccount, commitLines],
   );
 
   /** Resolves once every cart change has reached the account. Checkout reads the cart on the server. */
   const whenSaved = useCallback(() => pendingRef.current, []);
 
-  const add = useCallback(
-    (productId: number, quantity = 1) => save(productId, (lines[productId] ?? 0) + quantity),
-    [lines, save],
-  );
+  const add = useCallback((productId: number, quantity = 1) => save(productId, (current) => current + quantity), [save]);
   const remove = useCallback((productId: number) => save(productId, 0), [save]);
 
   const clearLocal = useCallback(() => {
     writeLocal({});
-    setLines({});
-  }, []);
+    commitLines({});
+  }, [commitLines]);
 
   /** Reads the account's cart again, e.g. after the server emptied it when an order was placed. */
   const reloadCart = useCallback(async () => {
@@ -208,8 +222,8 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
     const { data } = await supabase.from("cart_items").select("product_id, quantity");
     const next: Lines = {};
     for (const row of data ?? []) next[row.product_id] = row.quantity;
-    setLines(next);
-  }, [supabase, userId]);
+    commitLines(next);
+  }, [supabase, userId, commitLines]);
 
   const toggleWishlist = useCallback(
     async (productId: number) => {
