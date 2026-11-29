@@ -19,6 +19,9 @@ Storage) and Playwright. Designed to be hosted on Vercel.
 - Product page with photos (zoom on a computer, full-screen viewer with swipe), MRP, selling price,
   discount and stock
 - Recently viewed products (kept only in the shopper's browser)
+- Products in several pack sizes show as one card ("+2 more sizes"); the product page has size buttons
+- Coupon codes at checkout, and the full bill (MRP, discount, coupon, delivery, total) on every order
+- The same checkout can never place an order twice, even if the button is pressed again
 - Optional announcement line at the top of every page, set in Store settings
 - Cart (kept in the browser for guests, in the account after sign-in) and wishlist
 - Register, sign in, profile and delivery addresses
@@ -37,6 +40,8 @@ Storage) and Playwright. Designed to be hosted on Vercel.
   admin's password again
 - Activity log: who changed what and when (admins only)
 - Categories and subcategories (one level: a category can be placed under a main category), home page shelves
+- Product sizes: a product can be marked "Another size of" a main product
+- Coupons (admins only): percentage or fixed amount, minimum order, cap, dates, usage limits
 - Orders: status changes, notes, courier and tracking link
 - Deleted orders: a cancelled order that is deleted goes to a bin, can be put back, and is only
   removed for good after the admin types their password
