@@ -21,18 +21,30 @@ export async function placeOrder(_prev: FormState, formData: FormData): Promise<
   if (!Number.isInteger(addressId) || addressId <= 0) return { ok: false, message: "Choose a delivery address." };
   if (method !== "cod" && method !== "online") return { ok: false, message: "Choose how you want to pay." };
 
+  // "Buy now" orders one product without touching the cart.
+  const buyProduct = Number(formData.get("buy_product_id"));
+  const buyQuantity = Number(formData.get("buy_quantity"));
+  const isBuyNow = Number.isInteger(buyProduct) && buyProduct > 0;
+  if (isBuyNow && (!Number.isInteger(buyQuantity) || buyQuantity < 1 || buyQuantity > 50)) {
+    return { ok: false, message: "Choose a quantity between 1 and 50." };
+  }
+
   const supabase = await createClient();
   // The database works out prices, delivery charge and stock. Nothing from the browser is trusted.
-  const { data: orderId, error } = await supabase.rpc("place_order", {
-    p_address_id: addressId,
-    p_payment_method: method,
-    p_note: note,
-  });
+  const { data: orderId, error } = isBuyNow
+    ? await supabase.rpc("place_buy_now_order", {
+        p_address_id: addressId,
+        p_payment_method: method,
+        p_product_id: buyProduct,
+        p_quantity: buyQuantity,
+        p_note: note,
+      })
+    : await supabase.rpc("place_order", { p_address_id: addressId, p_payment_method: method, p_note: note });
   if (error || !orderId) {
     return { ok: false, message: error ? customerMessage(error, "Could not place the order. Try again.") : "Could not place the order. Try again." };
   }
 
-  await supabase.from("cart_items").delete().eq("user_id", userId);
+  if (!isBuyNow) await supabase.from("cart_items").delete().eq("user_id", userId);
   updateTag(CATALOG_TAG); // stock changed
   redirect(method === "online" ? `/checkout/pay/${orderId}` : `/account/orders/${orderId}?placed=1`);
 }

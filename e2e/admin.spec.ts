@@ -15,7 +15,7 @@ test.describe.serial("admin panel", () => {
     await signIn(page, CUSTOMER);
     await page.goto("/admin/products");
     await page.waitForURL("**/account");
-    await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
   });
 
   test("the client adds a category and a product with a photo, and shoppers see them straight away", async ({ page, browser }) => {

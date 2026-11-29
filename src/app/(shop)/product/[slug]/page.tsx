@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AddToCart } from "@/components/shop/add-to-cart";
+import { BuyBox } from "@/components/shop/buy-box";
 import { Gallery } from "@/components/shop/gallery";
 import { PriceTag } from "@/components/shop/price-tag";
 import { ProductShelf } from "@/components/shop/product-shelf";
@@ -106,8 +106,10 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
             </p>
           )}
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <AddToCart productId={product.id} name={title} stock={product.stock} size="lg" />
+          <div className="mt-6">
+            <BuyBox productId={product.id} name={title} stock={product.stock} />
+          </div>
+          <div className="mt-4">
             <WishlistButton productId={product.id} name={title} withLabel />
           </div>
 

@@ -20,12 +20,15 @@ export function CheckoutForm({
   codEnabled,
   onlineEnabled,
   testMode,
+  buyNow,
 }: {
   addresses: Address[];
   total: number;
   codEnabled: boolean;
   onlineEnabled: boolean;
   testMode: boolean;
+  /** Set when the customer pressed "Buy now" on one product. */
+  buyNow?: { productId: number; quantity: number };
 }) {
   const [state, action, pending] = useActionState(placeOrder, initial);
   const defaultAddress = addresses.find((a) => a.is_default) ?? addresses[0];
@@ -46,6 +49,12 @@ export function CheckoutForm({
           <>
             {/* The order form holds only the address choice; later fields join it through form="order-form". */}
             <form id="order-form" action={action}>
+              {buyNow && (
+                <>
+                  <input type="hidden" name="buy_product_id" value={buyNow.productId} />
+                  <input type="hidden" name="buy_quantity" value={buyNow.quantity} />
+                </>
+              )}
               <fieldset>
                 <legend className="sr-only">Choose a delivery address</legend>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -117,14 +126,21 @@ export function CheckoutForm({
             </p>
           )}
 
-          <button
-            form="order-form"
-            type="submit"
-            disabled={pending || (!codEnabled && !onlineEnabled)}
-            className="h-13 w-full rounded-full bg-primary px-8 py-3.5 text-base font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 sm:w-auto"
-          >
-            {pending ? "Placing your order" : `Place order for ${formatPrice(total)}`}
-          </button>
+          {/* Sticks to the bottom of the screen on phones, like the "Place order" bar in shopping apps. */}
+          <div className="sticky bottom-14 z-30 -mx-4 flex items-center justify-between gap-4 border-t bg-card px-4 py-3 shadow-[0_-6px_20px_rgba(11,33,84,0.08)] md:static md:mx-0 md:justify-start md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+            <p className="tabular md:hidden">
+              <span className="block text-lg font-bold text-ink">{formatPrice(total)}</span>
+              <span className="text-xs text-muted-foreground">Total to pay</span>
+            </p>
+            <button
+              form="order-form"
+              type="submit"
+              disabled={pending || (!codEnabled && !onlineEnabled)}
+              className="h-12 rounded-full bg-tag px-8 text-base font-bold text-tag-foreground hover:bg-[#FFBB14] disabled:opacity-60"
+            >
+              {pending ? "Placing your order" : `Place order for ${formatPrice(total)}`}
+            </button>
+          </div>
         </div>
       )}
     </div>

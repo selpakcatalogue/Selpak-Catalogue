@@ -84,6 +84,43 @@ test.describe.serial("shopping", () => {
     await expect(page.getByText("Cancelled", { exact: true }).first()).toBeVisible();
   });
 
+  test("Buy now orders just that product and leaves the cart alone", async ({ page }) => {
+    await signIn(page, CUSTOMER);
+    await emptyCart(page);
+
+    // Something already in the cart must stay there
+    await page.goto("/product/hanky-lotion");
+    await page.getByRole("button", { name: /^Add .* to cart$/ }).first().click();
+    await expect(page.getByText(/^Added to cart/)).toBeVisible();
+    await expectCartCount(page, 1);
+
+    // Buy now on another product, quantity 2
+    await page.goto("/product/nap-lunch-75");
+    await visible(page.getByLabel("Quantity")).selectOption("2");
+    await visible(page.getByRole("button", { name: "Buy now" })).first().click();
+    await page.waitForURL(/\/checkout\?buy=\d+&qty=2/);
+    const summary = page.getByRole("complementary", { name: "Buying now" });
+    await expect(summary).toContainText("Luncheon Napkin");
+    await expect(summary).toContainText("Qty 2");
+    await expect(summary).not.toContainText("Hanky");
+
+    await ensureAddress(page);
+    await page.getByRole("radio", { name: /Cash on delivery/ }).check();
+    await page.getByRole("button", { name: /Place order for/ }).first().click();
+    await page.waitForURL(/\/account\/orders\/\d+\?placed=1/);
+    await expect(page.getByText("Thank you. Your order is placed.")).toBeVisible();
+    await expect(visible(page.locator("main"))).toContainText("2 x");
+
+    // The cart still holds the hanky
+    await expectCartCount(page, 1);
+
+    // Tidy up
+    await page.getByRole("button", { name: "Cancel order" }).click();
+    await page.getByRole("button", { name: "Yes, cancel order" }).click();
+    await expect(page.getByText("Cancelled", { exact: true }).first()).toBeVisible();
+    await emptyCart(page);
+  });
+
   test("checkout and account are closed to signed-out visitors", async ({ page }) => {
     await page.goto("/checkout");
     await page.waitForURL(/\/login\?next=%2Fcheckout/);
@@ -114,7 +151,7 @@ test.describe.serial("shopping", () => {
 
   test("the address form explains what is wrong", async ({ page }) => {
     await signIn(page, CUSTOMER);
-    await page.goto("/account");
+    await page.goto("/account/addresses");
     const form = page.locator("form", { has: page.locator("#address-new-full_name") });
     await form.getByLabel("PIN code").fill("12");
     await form.getByRole("button", { name: "Save address" }).click();

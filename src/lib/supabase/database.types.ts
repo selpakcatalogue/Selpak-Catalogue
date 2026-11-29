@@ -694,6 +694,16 @@ export type Database = {
         Args: { p_order_id: number; p_success: boolean }
         Returns: undefined
       }
+      place_buy_now_order: {
+        Args: {
+          p_address_id: number
+          p_note?: string
+          p_payment_method: Database["public"]["Enums"]["payment_method"]
+          p_product_id: number
+          p_quantity: number
+        }
+        Returns: number
+      }
       place_order: {
         Args: {
           p_address_id: number

@@ -1,28 +1,27 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { SignOutButton } from "@/components/account/profile-form";
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { AccountMenu } from "@/components/account/account-menu";
+import { createClient, getUserId } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Your account", robots: { index: false } };
 
+async function Menu() {
+  const userId = await getUserId();
+  if (!userId) redirect("/login?next=/account");
+  const supabase = await createClient();
+  const { data: profile } = await supabase.from("profiles").select("email, full_name").eq("id", userId).maybeSingle();
+  return <AccountMenu name={profile?.full_name ?? ""} email={profile?.email ?? ""} />;
+}
+
+/** Account area: a menu on the left (on phones, the account home shows it as a list instead). */
 export default function AccountLayout({ children }: LayoutProps<"/account">) {
-  const link = "rounded-full px-4 py-2 text-sm font-semibold hover:bg-secondary";
   return (
-    <div className="shell py-8">
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b pb-4">
-        <nav aria-label="Account" className="-ml-4 flex flex-wrap gap-1">
-          <Link href="/account" className={link}>
-            Profile and addresses
-          </Link>
-          <Link href="/account/orders" className={link}>
-            My orders
-          </Link>
-          <Link href="/wishlist" className={link}>
-            Wishlist
-          </Link>
-        </nav>
-        <SignOutButton />
-      </div>
-      {children}
+    <div className="shell grid items-start gap-6 py-8 md:grid-cols-[260px_1fr]">
+      <Suspense fallback={<div className="panel h-20 animate-pulse" aria-busy="true" aria-label="Loading" />}>
+        <Menu />
+      </Suspense>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }

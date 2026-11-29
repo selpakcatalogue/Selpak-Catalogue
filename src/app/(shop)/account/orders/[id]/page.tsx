@@ -37,9 +37,23 @@ async function OrderContent({ params, searchParams }: Pick<PageProps<"/account/o
     <div className="space-y-10">
       <CartRefresh />
       {query.placed === "1" && (
-        <div role="status" className="rounded-lg bg-success-soft p-5">
-          <p className="font-heading text-xl font-semibold text-success">Thank you. Your order is placed.</p>
-          <p className="mt-1 text-sm">Keep this order number handy: {order.order_number}</p>
+        <div role="status" className="panel px-6 py-8 text-center">
+          <span className="mx-auto mb-4 grid size-16 place-items-center rounded-full bg-success-soft text-success" aria-hidden>
+            <Check className="size-8" strokeWidth={3} />
+          </span>
+          <p className="font-heading text-2xl font-bold text-ink">Thank you. Your order is placed.</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Order number <span className="tabular font-semibold text-ink">{order.order_number}</span>, total{" "}
+            <span className="tabular font-semibold text-ink">{formatPrice(Number(order.total))}</span>
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <Link href="/shop" className="inline-flex h-11 items-center rounded-full bg-primary px-6 font-semibold text-primary-foreground hover:bg-blue-700 hover:no-underline">
+              Continue shopping
+            </Link>
+            <Link href="/account/orders" className="inline-flex h-11 items-center rounded-full border-[1.5px] border-primary bg-card px-6 font-semibold text-blue-700 hover:bg-secondary hover:no-underline">
+              My orders
+            </Link>
+          </div>
         </div>
       )}
 
