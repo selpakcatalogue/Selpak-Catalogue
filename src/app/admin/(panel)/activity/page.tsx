@@ -50,7 +50,7 @@ export default async function ActivityLog({ searchParams }: PageProps<"/admin/ac
         <p className="panel p-5 text-sm text-muted-foreground">Nothing recorded yet. Changes made in the admin panel appear here.</p>
       ) : (
         <div className="panel overflow-x-auto">
-          <table className="w-full min-w-[42rem] text-sm">
+          <table className="stack-table w-full text-sm md:min-w-[42rem]">
             <caption className="sr-only">Activity, newest first</caption>
             <thead>
               <tr className="border-b text-left text-muted-foreground">
@@ -62,9 +62,9 @@ export default async function ActivityLog({ searchParams }: PageProps<"/admin/ac
             <tbody className="divide-y">
               {(entries ?? []).map((entry) => (
                 <tr key={entry.id}>
-                  <td className="tabular whitespace-nowrap p-3 text-muted-foreground">{formatDateTime(entry.created_at)}</td>
-                  <td className="p-3">{entry.actor_email ?? "system"}</td>
-                  <td className="p-3">
+                  <td data-label="When" className="tabular whitespace-nowrap p-3 text-muted-foreground">{formatDateTime(entry.created_at)}</td>
+                  <td data-label="Who" className="p-3">{entry.actor_email ?? "system"}</td>
+                  <td data-label="What" className="p-3">
                     <span className="font-semibold">{ACTION_LABEL[entry.action] ?? entry.action}</span> {entry.entity_type}
                     {entry.entity_id ? ` #${entry.entity_id}` : ""}
                     {entry.summary && <span className="block text-xs text-muted-foreground">{entry.summary}</span>}

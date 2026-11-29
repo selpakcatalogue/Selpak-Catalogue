@@ -41,7 +41,7 @@ export default async function AdminCustomers() {
         <p className="panel p-5 text-sm text-muted-foreground">No accounts yet.</p>
       ) : (
         <div className="overflow-x-auto panel">
-          <table className="w-full min-w-[44rem] text-sm">
+          <table className="stack-table w-full text-sm md:min-w-[44rem]">
             <caption className="sr-only">Customers, newest first</caption>
             <thead>
               <tr className="border-b text-left text-muted-foreground">
@@ -59,15 +59,15 @@ export default async function AdminCustomers() {
                 const current = roleOf.get(profile.id) ?? "customer";
                 return (
                   <tr key={profile.id}>
-                    <td className="p-3 font-semibold">{profile.full_name ?? "No name saved"}</td>
-                    <td className="p-3">
+                    <td data-label="Name" className="p-3 font-semibold">{profile.full_name ?? "No name saved"}</td>
+                    <td data-label="Contact" className="p-3">
                       {profile.email}
                       {profile.phone && <span className="block text-xs text-muted-foreground">{profile.phone}</span>}
                     </td>
-                    <td className="tabular p-3">{formatDate(profile.created_at)}</td>
-                    <td className="tabular p-3">{stats.count}</td>
-                    <td className="tabular p-3">{formatPrice(stats.spent)}</td>
-                    <td className="p-3">
+                    <td data-label="Joined" className="tabular p-3">{formatDate(profile.created_at)}</td>
+                    <td data-label="Orders" className="tabular p-3">{stats.count}</td>
+                    <td data-label="Spent" className="tabular p-3">{formatPrice(stats.spent)}</td>
+                    <td data-label="Role" className="p-3">
                       {isAdmin && profile.id !== userId ? (
                         <RoleForm userId={profile.id} name={profile.full_name ?? profile.email ?? "this person"} role={current} />
                       ) : (

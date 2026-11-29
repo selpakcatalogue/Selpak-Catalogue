@@ -100,7 +100,7 @@ export default async function Approvals() {
           <p className="panel p-5 text-sm text-muted-foreground">No decisions yet.</p>
         ) : (
           <div className="panel overflow-x-auto">
-            <table className="w-full min-w-[40rem] text-sm">
+            <table className="stack-table w-full text-sm md:min-w-[40rem]">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
                   <th scope="col" className="p-3 font-medium">Item</th>
@@ -112,19 +112,19 @@ export default async function Approvals() {
               <tbody className="divide-y">
                 {decided.map((request) => (
                   <tr key={request.id}>
-                    <td className="p-3">
+                    <td data-label="Item" className="p-3">
                       <span className="block font-semibold">{request.entity_name}</span>
                       <span className="text-xs capitalize text-muted-foreground">{request.entity_type}</span>
                     </td>
-                    <td className="p-3">
+                    <td data-label="Asked by" className="p-3">
                       {request.requested_by ? who.get(request.requested_by) : "removed account"}
                       <span className="block text-xs text-muted-foreground">{formatDateTime(request.requested_at)}</span>
                     </td>
-                    <td className="p-3">
+                    <td data-label="Decision" className="p-3">
                       <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${STATUS_TONE[request.status]}`}>{request.status}</span>
                       {request.decision_note && <span className="mt-1 block text-xs text-muted-foreground">{request.decision_note}</span>}
                     </td>
-                    <td className="p-3">
+                    <td data-label="Decided by" className="p-3">
                       {request.decided_by ? who.get(request.decided_by) : "—"}
                       {request.decided_at && <span className="block text-xs text-muted-foreground">{formatDateTime(request.decided_at)}</span>}
                     </td>

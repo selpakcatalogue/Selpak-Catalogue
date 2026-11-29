@@ -76,7 +76,7 @@ export default async function AdminProducts({ searchParams }: PageProps<"/admin/
         </div>
       ) : (
         <div className="overflow-x-auto panel">
-          <table className="w-full min-w-[46rem] text-sm">
+          <table className="stack-table w-full text-sm md:min-w-[46rem]">
             <caption className="sr-only">Products</caption>
             <thead>
               <tr className="border-b text-left text-muted-foreground">
@@ -93,7 +93,7 @@ export default async function AdminProducts({ searchParams }: PageProps<"/admin/
                 const off = discountPercent(Number(product.mrp), Number(product.price));
                 return (
                   <tr key={product.id} className={product.is_active ? undefined : "bg-secondary/60"}>
-                    <td className="p-3">
+                    <td data-label="Product" className="p-3">
                       <Link href={`/admin/products/${product.id}`} className="flex items-center gap-3 font-semibold hover:text-primary hover:underline">
                         <Image src={imageUrl(image?.path)} alt="" width={40} height={40} className="size-10 shrink-0 rounded bg-secondary object-contain" />
                         <span>
@@ -102,12 +102,12 @@ export default async function AdminProducts({ searchParams }: PageProps<"/admin/
                         </span>
                       </Link>
                     </td>
-                    <td className="p-3">{product.categories?.name}</td>
-                    <td className="tabular p-3">
+                    <td data-label="Category" className="p-3">{product.categories?.name}</td>
+                    <td data-label="Price" className="tabular p-3">
                       {formatPrice(Number(product.price))}
                       {off > 0 && <span className="block text-xs text-success">{off}% off MRP {formatPrice(Number(product.mrp))}</span>}
                     </td>
-                    <td className="p-3">
+                    <td data-label="Stock" className="p-3">
                       <form action={quickUpdateProduct} className="flex items-center gap-2">
                         <input type="hidden" name="id" value={product.id} />
                         <label className="sr-only" htmlFor={`stock-${product.id}`}>
@@ -119,7 +119,7 @@ export default async function AdminProducts({ searchParams }: PageProps<"/admin/
                         </button>
                       </form>
                     </td>
-                    <td className="p-3">
+                    <td data-label="On sale" className="p-3">
                       <form action={quickUpdateProduct}>
                         <input type="hidden" name="id" value={product.id} />
                         <input type="hidden" name="is_active" value={product.is_active ? "false" : "true"} />

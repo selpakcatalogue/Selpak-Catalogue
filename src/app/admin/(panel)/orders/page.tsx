@@ -65,7 +65,7 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
         </div>
       ) : (
         <div className="overflow-x-auto panel">
-          <table className="w-full min-w-[44rem] text-sm">
+          <table className="stack-table w-full text-sm md:min-w-[44rem]">
             <caption className="sr-only">Orders, newest first</caption>
             <thead>
               <tr className="border-b text-left text-muted-foreground">
@@ -80,20 +80,20 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
             <tbody className="divide-y">
               {(orders ?? []).map((order) => (
                 <tr key={order.id}>
-                  <td className="p-3">
+                  <td data-label="Order" className="p-3">
                     <Link href={`/admin/orders/${order.id}`} className="tabular font-semibold text-primary hover:underline">
                       {order.order_number}
                     </Link>
                     <span className="block text-xs text-muted-foreground">{formatDateTime(order.created_at)}</span>
                   </td>
-                  <td className="p-3">
+                  <td data-label="Customer" className="p-3">
                     {order.ship_name}
                     <span className="block text-xs text-muted-foreground">{order.ship_city}</span>
                   </td>
-                  <td className="tabular p-3">{order.order_items.reduce((sum, item) => sum + item.quantity, 0)}</td>
-                  <td className="tabular p-3 font-semibold">{formatPrice(Number(order.total))}</td>
-                  <td className="p-3">{paymentLabel(order.payment_method, order.payment_status)}</td>
-                  <td className="p-3">
+                  <td data-label="Items" className="tabular p-3">{order.order_items.reduce((sum, item) => sum + item.quantity, 0)}</td>
+                  <td data-label="Total" className="tabular p-3 font-semibold">{formatPrice(Number(order.total))}</td>
+                  <td data-label="Payment" className="p-3">{paymentLabel(order.payment_method, order.payment_status)}</td>
+                  <td data-label="Status" className="p-3">
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusTone(order.status)}`}>{ORDER_STATUS_LABEL[order.status]}</span>
                   </td>
                 </tr>
