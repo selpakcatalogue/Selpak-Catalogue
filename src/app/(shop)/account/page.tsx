@@ -12,28 +12,16 @@ async function AccountHome() {
   const userId = await getUserId();
   if (!userId) redirect("/login?next=/account");
   const supabase = await createClient();
-  const [{ data: orders }, { data: role }] = await Promise.all([
-    supabase
-      .from("orders")
-      .select("id, order_number, status, total, created_at, order_items(product_name, image_path)")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(3),
-    supabase.rpc("my_role"),
-  ]);
+  const { data: orders } = await supabase
+    .from("orders")
+    .select("id, order_number, status, total, created_at, order_items(product_name, image_path)")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(3);
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold sm:text-3xl">My account</h1>
-
-      {role && (
-        <p className="rounded-lg bg-accent p-4 text-sm text-accent-foreground">
-          You are signed in as store {role}.{" "}
-          <Link href="/admin" className="font-semibold underline">
-            Open the admin panel
-          </Link>
-        </p>
-      )}
 
       <section aria-labelledby="recent-orders" className="panel p-5">
         <div className="mb-3 flex items-baseline justify-between">

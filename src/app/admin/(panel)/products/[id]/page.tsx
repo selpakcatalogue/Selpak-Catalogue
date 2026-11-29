@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductForm } from "@/components/admin/product-form";
 import { requireStaffPage } from "@/lib/admin";
+import { SITE_URL } from "@/lib/env";
 import { formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Edit product" };
@@ -49,9 +50,9 @@ export default async function EditProductPage({ params, searchParams }: PageProp
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Edit product</h1>
         {product.is_active && (
-          <Link href={`/product/${product.slug}`} className="text-sm font-semibold text-primary hover:underline" target="_blank">
+          <a href={`${SITE_URL}/product/${product.slug}`} className="text-sm font-semibold text-primary hover:underline" target="_blank" rel="noopener">
             See it on the store
-          </Link>
+          </a>
         )}
       </div>
       {query.saved === "1" && (

@@ -167,7 +167,9 @@ test.describe("storefront", () => {
     expect(sitemap.ok()).toBeTruthy();
     expect(await sitemap.text()).toContain("/product/tp-12");
     const robots = await request.get("/robots.txt");
-    expect(await robots.text()).toContain("Disallow: /admin");
+    // robots.txt is public, so it must not point anyone to the admin panel
+    expect(await robots.text()).toContain("Disallow: /account");
+    expect(await robots.text()).not.toContain("admin");
   });
 
   test("pages have one main heading, a language and alt text on every image", async ({ page }) => {

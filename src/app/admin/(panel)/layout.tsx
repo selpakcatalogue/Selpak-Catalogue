@@ -5,6 +5,7 @@ import { AdminNav } from "@/components/admin/nav";
 import { AdminSignOut } from "@/components/admin/sign-out";
 import { requireStaffPage } from "@/lib/admin";
 import { getSettings } from "@/lib/catalog";
+import { SITE_URL } from "@/lib/env";
 
 /** Checks the role before anything in the admin panel is shown. */
 async function Guarded({ children }: { children: React.ReactNode }) {
@@ -39,9 +40,9 @@ export default async function AdminPanelLayout({ children }: LayoutProps<"/admin
             {settings.store_name} <span className="font-sans text-sm font-medium text-[#B9C6E4]">Admin</span>
           </Link>
           <div className="flex items-center gap-4 text-sm font-semibold">
-            <Link href="/" className="text-[#C9D6F2] hover:text-white">
+            <a href={SITE_URL} target="_blank" rel="noopener" className="text-[#C9D6F2] hover:text-white">
               View store
-            </Link>
+            </a>
             <AdminSignOut />
           </div>
         </div>

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminLoginForm } from "@/components/admin/login-form";
 import { getStaff } from "@/lib/admin";
 import { getSettings } from "@/lib/catalog";
+import { SITE_URL } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Admin sign in" };
 
@@ -41,9 +41,9 @@ export default async function AdminLoginPage({ searchParams }: PageProps<"/admin
         </Suspense>
         <p className="mt-6 text-center text-sm text-muted-foreground">
           Shopping instead?{" "}
-          <Link href="/login" className="font-semibold text-primary hover:underline">
+          <a href={`${SITE_URL}/login`} className="font-semibold text-primary hover:underline">
             Customer sign in
-          </Link>
+          </a>
         </p>
       </div>
     </main>

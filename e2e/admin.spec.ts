@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { ADMIN, CUSTOMER, emptyCart, ensureAddress, signIn, signInAdmin, STAFF, visible, watchConsole } from "./helpers";
+import { ADMIN, adminUrl, CUSTOMER, emptyCart, ensureAddress, SEPARATE_ADMIN, signIn, signInAdmin, STAFF, visible, watchConsole } from "./helpers";
 
 const stamp = Date.now().toString().slice(-6);
 const CATEGORY = `Test Aisle ${stamp}`;
@@ -8,9 +8,23 @@ const PRODUCT = `Test Floor Cleaner ${stamp}`;
 const PHOTO = join(process.cwd(), "public", "seed", "kt-2.png");
 
 test.describe.serial("admin panel", () => {
-  test("customers and signed-out visitors cannot open the admin panel", async ({ page }) => {
+  test("the store has no admin panel, and customers cannot open the admin panel", async ({ page }) => {
+    if (SEPARATE_ADMIN) {
+      // The store's address does not even show that an admin panel exists
+      for (const path of ["/admin", "/admin/login", "/admin/dashboard"]) {
+        const response = await page.goto(path);
+        expect(response?.status(), path).toBe(404);
+        await expect(page.getByRole("heading", { name: "This page is not on our shelves" })).toBeVisible();
+      }
+      expect(await (await page.request.get("/robots.txt")).text()).not.toContain("admin");
+      // The admin address shows nothing but the admin panel; its home is the sign-in page
+      expect((await page.goto(adminUrl("/shop")))?.status()).toBe(404);
+      await page.goto(adminUrl("/"));
+      await page.waitForURL(/\/admin\/login/);
+    }
+
     // Signed out: the admin panel has its own sign-in page
-    await page.goto("/admin");
+    await page.goto(adminUrl("/admin"));
     await page.waitForURL(/\/admin\/login\?next=%2Fadmin/);
     await expect(page.getByRole("heading", { name: "Admin sign in" })).toBeVisible();
     await page.waitForLoadState("networkidle");
@@ -21,11 +35,13 @@ test.describe.serial("admin panel", () => {
     await page.getByRole("button", { name: "Sign in to admin" }).click();
     await expect(page.getByText("This account does not have admin access.")).toBeVisible();
 
-    // Signed in on the shop, a customer typing an admin address is sent to the admin sign-in page
-    await signIn(page, CUSTOMER);
-    await page.goto("/admin/products");
-    await page.waitForURL(/\/admin\/login\?denied=1/);
-    await expect(page.getByText(/not an admin or staff account/)).toBeVisible();
+    if (!SEPARATE_ADMIN) {
+      // Same address for both: a customer signed in on the shop is turned back at the admin pages
+      await signIn(page, CUSTOMER);
+      await page.goto(adminUrl("/admin/products"));
+      await page.waitForURL(/\/admin\/login\?denied=1/);
+      await expect(page.getByText(/not an admin or staff account/)).toBeVisible();
+    }
   });
 
   test("the client adds a category and a product with a photo, and shoppers see them straight away", async ({ page, browser }) => {
@@ -34,7 +50,7 @@ test.describe.serial("admin panel", () => {
     await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
     // New category
-    await page.goto("/admin/categories");
+    await page.goto(adminUrl("/admin/categories"));
     const newCategory = page.locator('section[aria-labelledby="new-category"]');
     await newCategory.getByLabel("Category name").fill(CATEGORY);
     await newCategory.getByLabel("Short description").fill("Created by the automatic test");
@@ -42,7 +58,7 @@ test.describe.serial("admin panel", () => {
     await expect(page.locator("summary", { hasText: CATEGORY })).toBeVisible();
 
     // New product, discounted, with a photo
-    await page.goto("/admin/products/new");
+    await page.goto(adminUrl("/admin/products/new"));
     await page.getByLabel("Product name").fill(PRODUCT);
     await page.getByLabel("Category").selectOption({ label: CATEGORY });
     await page.getByLabel("Brand").fill("TestBrand");
@@ -97,14 +113,14 @@ test.describe.serial("admin panel", () => {
     await page.getByRole("button", { name: "Move to Recycle Bin" }).click();
     await expect(page.getByText(/This product is in the Recycle Bin/)).toBeVisible();
 
-    await page.goto("/admin/categories");
+    await page.goto(adminUrl("/admin/categories"));
     const row = visible(page.locator("li", { has: page.locator("summary", { hasText: CATEGORY }) }));
     await row.locator("summary").click();
     await row.getByRole("button", { name: "Delete category" }).click();
     await row.getByRole("button", { name: "Move to Recycle Bin" }).click();
     await expect(page.locator("summary", { hasText: CATEGORY })).toHaveCount(0);
 
-    await page.goto("/admin/recycle-bin");
+    await page.goto(adminUrl("/admin/recycle-bin"));
     for (const label of [`${PRODUCT}, 1 litre`, CATEGORY]) {
       const item = visible(page.locator("li", { hasText: label }));
       await item.getByRole("button", { name: /^Delete for good/ }).click();
@@ -112,7 +128,7 @@ test.describe.serial("admin panel", () => {
       await item.getByRole("button", { name: "Delete for good" }).click();
       await expect(page.locator("li", { hasText: label })).toHaveCount(0);
     }
-    await page.goto(`/admin/products/${productId}`);
+    await page.goto(adminUrl(`/admin/products/${productId}`));
     await expect(page.getByRole("heading", { name: "This page is not on our shelves" })).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -137,7 +153,7 @@ test.describe.serial("admin panel", () => {
 
     // Staff see it, tick it off and delete it
     await signInAdmin(page, ADMIN);
-    await page.goto("/admin/messages");
+    await page.goto(adminUrl("/admin/messages"));
     const item = visible(page.locator("li", { hasText: text }));
     await expect(item).toBeVisible();
     await expect(item).toContainText("Product question");
@@ -150,7 +166,7 @@ test.describe.serial("admin panel", () => {
 
   test("a category that still has products cannot be deleted", async ({ page }) => {
     await signInAdmin(page, ADMIN);
-    await page.goto("/admin/categories");
+    await page.goto(adminUrl("/admin/categories"));
     const row = visible(page.locator("li", { has: page.locator("summary", { hasText: "Napkins" }) }));
     await row.locator("summary").click();
     await row.getByRole("button", { name: "Delete category" }).click();
@@ -167,7 +183,7 @@ test.describe.serial("admin panel", () => {
       visible(page.locator("li", { has: page.locator("summary span.font-semibold", { hasText: new RegExp(`^${name}$`) }) }));
 
     await signInAdmin(page, ADMIN);
-    await page.goto("/admin/categories");
+    await page.goto(adminUrl("/admin/categories"));
     const newCategory = page.locator('section[aria-labelledby="new-category"]');
     await newCategory.getByLabel("Category name").fill(MAIN);
     await newCategory.getByRole("button", { name: "Add category" }).click();
@@ -178,7 +194,7 @@ test.describe.serial("admin panel", () => {
     await expect(row(SUB).locator("summary")).toContainText(`Subcategory of ${MAIN}`);
 
     // A product in the subcategory
-    await page.goto("/admin/products/new");
+    await page.goto(adminUrl("/admin/products/new"));
     await page.getByLabel("Product name").fill(ITEM);
     await page.getByLabel("Category").selectOption({ label: `${MAIN} › ${SUB}` });
     await page.getByLabel("Pack size").fill("1 piece");
@@ -187,7 +203,7 @@ test.describe.serial("admin panel", () => {
     await page.getByRole("spinbutton", { name: "Stock" }).fill("10");
     await page.getByRole("button", { name: "Add product" }).click();
     await page.waitForURL(/\/admin\/products\/\d+\?saved=1/);
-    const productPath = new URL(page.url()).pathname;
+    const productPath = page.url(); // the admin page, on the admin address
 
     // Shoppers: the main category page lists the subcategory's product and links to the subcategory
     const shopper = await (await browser.newContext()).newPage();
@@ -203,7 +219,7 @@ test.describe.serial("admin panel", () => {
     await shopper.context().close();
 
     // A main category with a subcategory cannot be deleted
-    await page.goto("/admin/categories");
+    await page.goto(adminUrl("/admin/categories"));
     await row(MAIN).locator("summary").click();
     await row(MAIN).getByRole("button", { name: "Delete category" }).click();
     await row(MAIN).getByRole("button", { name: "Move to Recycle Bin" }).click();
@@ -215,14 +231,14 @@ test.describe.serial("admin panel", () => {
     await page.getByRole("button", { name: "Move to Recycle Bin" }).click();
     await expect(page.getByText(/This product is in the Recycle Bin/)).toBeVisible();
     for (const name of [SUB, MAIN]) {
-      await page.goto("/admin/categories");
+      await page.goto(adminUrl("/admin/categories"));
       await row(name).locator("summary").click();
       await row(name).getByRole("button", { name: "Delete category" }).click();
       await row(name).getByRole("button", { name: "Move to Recycle Bin" }).click();
       // The list refreshes without the binned category.
       await expect(row(name)).toHaveCount(0);
     }
-    await page.goto("/admin/recycle-bin");
+    await page.goto(adminUrl("/admin/recycle-bin"));
     for (const label of [`${ITEM}, 1 piece`, SUB, MAIN]) {
       const item = visible(page.locator("li", { hasText: label }));
       await item.getByRole("button", { name: /^Delete for good/ }).click();
@@ -237,7 +253,7 @@ test.describe.serial("admin panel", () => {
 
     // The admin adds a product to work with
     await signInAdmin(page, ADMIN);
-    await page.goto("/admin/products/new");
+    await page.goto(adminUrl("/admin/products/new"));
     await page.getByLabel("Product name").fill(name);
     await page.getByLabel("Category").selectOption({ label: "Napkins" });
     await page.getByLabel("MRP (₹)").fill("90");
@@ -245,7 +261,7 @@ test.describe.serial("admin panel", () => {
     await page.getByRole("spinbutton", { name: "Stock" }).fill("2");
     await page.getByRole("button", { name: "Add product" }).click();
     await page.waitForURL(/\/admin\/products\/\d+\?saved=1/);
-    const productPath = new URL(page.url()).pathname;
+    const productPath = page.url(); // the admin page, on the admin address
 
     // Staff ask for it to be deleted; they cannot delete it themselves
     const staff = await (await browser.newContext()).newPage();
@@ -258,12 +274,12 @@ test.describe.serial("admin panel", () => {
     await staff.getByLabel("Reason").fill("Duplicate listing made by the test");
     await staff.getByRole("button", { name: "Send request" }).click();
     await expect(staff.getByText(/deletion request is waiting for an admin/)).toBeVisible();
-    await staff.goto("/admin/recycle-bin");
+    await staff.goto(adminUrl("/admin/recycle-bin"));
     await staff.waitForURL(/\/admin\/dashboard\?admin-only=1/);
     await staff.context().close();
 
     // The admin sees the request, with who asked and why, and approves it
-    await page.goto("/admin/approvals");
+    await page.goto(adminUrl("/admin/approvals"));
     const request = visible(page.locator("li", { hasText: name }));
     await expect(request).toContainText("Duplicate listing made by the test");
     await expect(request).toContainText("Store Staff");
@@ -272,7 +288,7 @@ test.describe.serial("admin panel", () => {
     await expect(visible(page.locator("tr", { hasText: name }))).toContainText("approved");
 
     // It is in the Recycle Bin; restoring brings it back (hidden)
-    await page.goto("/admin/recycle-bin");
+    await page.goto(adminUrl("/admin/recycle-bin"));
     const binned = () => visible(page.locator("li", { hasText: name }));
     await binned().getByRole("button", { name: /^Restore/ }).click();
     await expect(binned()).toHaveCount(0);
@@ -284,7 +300,7 @@ test.describe.serial("admin panel", () => {
     await page.getByRole("button", { name: "Delete product" }).click();
     await page.getByRole("button", { name: "Move to Recycle Bin" }).click();
     await expect(page.getByText(/This product is in the Recycle Bin/)).toBeVisible();
-    await page.goto("/admin/recycle-bin");
+    await page.goto(adminUrl("/admin/recycle-bin"));
     await binned().getByRole("button", { name: /^Delete for good/ }).click();
     await binned().getByLabel("Type your admin password to confirm").fill("definitely-not-the-password");
     await binned().getByRole("button", { name: "Delete for good" }).click();
@@ -294,7 +310,7 @@ test.describe.serial("admin panel", () => {
     await expect(binned()).toHaveCount(0);
 
     // Every step is in the activity log
-    await page.goto("/admin/activity");
+    await page.goto(adminUrl("/admin/activity"));
     const log = visible(page.locator("tbody"));
     for (const step of ["Asked to delete", "Approved deletion of", "Restored", "Moved to Recycle Bin", "Deleted for good"]) {
       await expect(log).toContainText(step);
@@ -320,7 +336,7 @@ test.describe.serial("admin panel", () => {
 
     // While the order is still open, the admin gets no delete button
     await signInAdmin(page, ADMIN);
-    await page.goto(`/admin/orders/${orderId}`);
+    await page.goto(adminUrl(`/admin/orders/${orderId}`));
     await expect(page.getByRole("heading", { name: "Items to pack" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Delete order" })).toHaveCount(0);
 
@@ -329,7 +345,7 @@ test.describe.serial("admin panel", () => {
     await expect(shopper.getByText("Cancelled", { exact: true }).first()).toBeVisible();
 
     // Once it is cancelled, "delete" moves it to Deleted orders (the bin). Nothing is destroyed yet.
-    await page.goto(`/admin/orders/${orderId}`);
+    await page.goto(adminUrl(`/admin/orders/${orderId}`));
     await expect(page.getByText(/can no longer be changed/)).toBeVisible();
     await page.getByRole("button", { name: "Delete order" }).click();
     await page.getByRole("button", { name: "Yes, delete it" }).click();
@@ -349,7 +365,7 @@ test.describe.serial("admin panel", () => {
     await shopper.context().close();
 
     // Delete it again, then for good: the wrong password is refused, the right one works
-    await page.goto(`/admin/orders/${orderId}`);
+    await page.goto(adminUrl(`/admin/orders/${orderId}`));
     await page.getByRole("button", { name: "Delete order" }).click();
     await page.getByRole("button", { name: "Yes, delete it" }).click();
     await page.waitForURL(/\/admin\/orders\/deleted\?moved=1/);
@@ -362,17 +378,17 @@ test.describe.serial("admin panel", () => {
     await inBin().getByLabel("Type your admin password to confirm").fill(ADMIN.password);
     await inBin().getByRole("button", { name: "Delete for good" }).click();
     await expect(inBin()).toHaveCount(0);
-    await page.goto(`/admin/orders/${orderId}`);
+    await page.goto(adminUrl(`/admin/orders/${orderId}`));
     await expect(page.getByRole("heading", { name: "This page is not on our shelves" })).toBeVisible();
   });
 
   test("orders can be filtered, and store settings are for admins", async ({ page }) => {
     await signInAdmin(page, ADMIN);
-    await page.goto("/admin/orders?status=cancelled");
+    await page.goto(adminUrl("/admin/orders?status=cancelled"));
     await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Filter orders" }).getByRole("link", { name: "Cancelled" })).toHaveAttribute("aria-current", "page");
 
-    await page.goto("/admin/settings");
+    await page.goto(adminUrl("/admin/settings"));
     await expect(page.getByLabel("Store name")).toHaveValue(/.+/);
     await page.getByLabel("Delivery charge (₹)").fill("-5");
     await page.getByRole("button", { name: "Save settings" }).click();

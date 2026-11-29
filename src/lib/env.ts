@@ -17,3 +17,12 @@ if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
 const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? (vercelHost ? `https://${vercelHost}` : "http://localhost:3000")).replace(/\/$/, "");
 export const PRODUCT_IMAGES_BUCKET = "product-images";
+
+/**
+ * The admin panel's own address (host only, for example "office-q7m4.vercel.app" or
+ * "admin.localhost:3200"). Server-only: it is never sent to the browser or written in the store.
+ * When set, the admin panel opens only on this address, the store's address answers /admin with
+ * "page not found", and this address shows nothing but the admin panel.
+ * When empty (local development), the admin panel stays at /admin on the same address.
+ */
+export const ADMIN_HOST = (process.env.ADMIN_HOST ?? "").trim().toLowerCase();

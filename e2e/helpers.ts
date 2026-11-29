@@ -19,9 +19,16 @@ export const CUSTOMER = { email: accounts.customer, password: accounts.password 
 export const ADMIN = { email: accounts.admin, password: accounts.admin_password };
 export const STAFF = { email: accounts.staff, password: accounts.staff_password };
 
+/** The admin panel's address (its own host when the store and the admin panel are kept apart). */
+export const ADMIN_ORIGIN = (process.env.E2E_ADMIN_URL ?? "").replace(/\/$/, "");
+/** True when the admin panel has its own address, so the store must not know /admin at all. */
+export const SEPARATE_ADMIN = Boolean(ADMIN_ORIGIN) && ADMIN_ORIGIN !== (process.env.E2E_BASE_URL ?? "").replace(/\/$/, "");
+/** Full address of an admin page, e.g. adminUrl("/admin/products"). */
+export const adminUrl = (path: string) => `${ADMIN_ORIGIN}${path}`;
+
 /** Signs in on the admin panel's own sign-in page and waits for the dashboard. */
 export async function signInAdmin(page: Page, who: { email: string; password: string }) {
-  await page.goto("/admin/login");
+  await page.goto(adminUrl("/admin/login"));
   await page.getByLabel("Email").fill(who.email);
   await page.getByLabel("Password", { exact: true }).fill(who.password);
   await page.getByRole("button", { name: "Sign in to admin" }).click();
