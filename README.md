@@ -18,6 +18,7 @@ Storage) and Playwright. Designed to be hosted on Vercel.
 - Register, sign in, profile and delivery addresses
 - Checkout with cash on delivery or online payment in **test mode**
 - Order page with progress, history, courier details and cancel-before-packing
+- Contact page with a message form, and policy pages (shipping, returns, privacy, terms)
 
 **Store owner (admin panel at `/admin`)**
 
@@ -26,7 +27,11 @@ Storage) and Playwright. Designed to be hosted on Vercel.
 - Categories and home page shelves
 - Orders: status changes, notes, courier and tracking link
 - Customers, and who is staff or admin
-- Store settings: name, home page text, delivery charge, payment options
+- Messages sent from the Contact page
+- Store settings: name, seller, home page text, delivery charge, payment options
+
+The policy pages are a **draft**: delivery area, delivery time, the return window and the full
+terms still have to come from the seller (`src/lib/policies.ts`).
 
 **Not connected yet (room is left for them):** a real payment gateway, a shipping API, SMS or email
 notifications, coupons.
@@ -66,7 +71,7 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 npm run typecheck   # TypeScript
 npm run lint        # ESLint
 npm run build       # production build
-npm run test:e2e    # 18 browser tests against a production build
+npm run test:e2e    # 21 browser tests against a production build
 ```
 
 The browser tests sign in with two test accounts. Put their logins in `.test-accounts.local`

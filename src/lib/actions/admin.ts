@@ -319,6 +319,24 @@ export async function adminSetTracking(_prev: FormState, formData: FormData): Pr
   return { ok: true, message: "Courier details saved." };
 }
 
+// ---------- messages from the Contact page ----------
+
+export async function setMessageRead(formData: FormData): Promise<void> {
+  const { supabase, role } = await getStaff();
+  const id = Number(formData.get("id"));
+  if (!role || !Number.isInteger(id)) return;
+  await supabase.from("contact_messages").update({ is_read: formData.get("read") === "true" }).eq("id", id);
+  refresh();
+}
+
+export async function deleteMessage(formData: FormData): Promise<void> {
+  const { supabase, role } = await getStaff();
+  const id = Number(formData.get("id"));
+  if (!role || !Number.isInteger(id)) return;
+  await supabase.from("contact_messages").delete().eq("id", id);
+  refresh();
+}
+
 // ---------- settings and roles (admin only) ----------
 
 export async function saveSettings(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -337,6 +355,8 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
       hero_subtitle: v.hero_subtitle || null,
       support_phone: v.support_phone || null,
       support_email: v.support_email || null,
+      seller_name: v.seller_name || null,
+      seller_city: v.seller_city || null,
       shipping_fee: v.shipping_fee,
       free_shipping_min: v.free_shipping_min,
       cod_enabled: v.cod_enabled,

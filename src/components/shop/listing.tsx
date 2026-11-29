@@ -175,9 +175,13 @@ export async function Listing({
 
         {result.total === 0 ? (
           <div className="panel px-6 py-12 text-center">
-            <p className="font-heading text-xl font-semibold">Nothing on this shelf yet</p>
+            <p className="font-heading text-xl font-semibold">{fixedCategorySlug && !filtered ? "Products are coming soon" : "Nothing on this shelf yet"}</p>
             <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-              {q ? "Check the spelling or try a shorter word." : "Remove a filter to see more products."}
+              {q
+                ? "Check the spelling or try a shorter word."
+                : fixedCategorySlug && !filtered
+                  ? "This category is new. Its products will be listed here shortly."
+                  : "Remove a filter to see more products."}
             </p>
             <Link href="/shop" className="mt-5 inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
               See all products

@@ -36,6 +36,15 @@ export const addressSchema = z.object({
   pincode: z.string().trim().regex(/^[1-9]\d{5}$/, "Enter a 6-digit PIN code."),
 });
 
+export const CONTACT_TOPICS = ["Order help", "Product question", "Return or refund", "Other"] as const;
+
+export const contactSchema = z.object({
+  name: z.string().trim().min(2, "Enter your name.").max(80, "Name is too long."),
+  phone,
+  topic: z.enum(CONTACT_TOPICS, "Choose a topic."),
+  message: z.string().trim().min(5, "Tell us how we can help.").max(2000, "Keep the message under 2000 characters."),
+});
+
 // ---------- admin forms ----------
 
 const money = (label: string) =>
@@ -87,6 +96,8 @@ export const settingsSchema = z.object({
   hero_subtitle: optionalText(200),
   support_phone: optionalText(20),
   support_email: z.email("Enter a valid email address.").or(z.literal("")).default(""),
+  seller_name: optionalText(80),
+  seller_city: optionalText(60),
   shipping_fee: z.coerce.number({ error: "Enter the delivery charge as a number." }).min(0, "Delivery charge cannot be less than 0.").max(9999, "That amount is too large."),
   free_shipping_min: z.coerce.number({ error: "Enter the amount as a number." }).min(0, "This cannot be less than 0.").max(999999, "That amount is too large."),
   cod_enabled: checkbox,

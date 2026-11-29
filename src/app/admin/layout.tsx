@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { AdminNav } from "@/components/admin/nav";
 import { requireStaffPage } from "@/lib/admin";
@@ -28,7 +29,8 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     <div className="flex min-h-full flex-1 flex-col bg-sidebar">
       <header className="glass sticky top-0 z-30">
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-4 px-4">
-          <Link href="/admin" className="font-heading text-lg font-bold text-rail">
+          <Link href="/admin" className="flex items-center gap-2.5 font-heading text-lg font-bold text-rail">
+            <Image src="/logo.png" alt="" width={250} height={208} className="h-9 w-auto" />
             {settings.store_name} <span className="font-sans text-sm font-medium text-muted-foreground">admin</span>
           </Link>
           <div className="flex items-center gap-4 text-sm font-semibold">

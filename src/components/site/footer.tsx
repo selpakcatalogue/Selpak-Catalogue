@@ -1,19 +1,25 @@
+import Image from "next/image";
 import Link from "next/link";
 import { getCategories, getSettings } from "@/lib/catalog";
+import { POLICY_LINKS } from "@/lib/policies";
 
-const link = "block py-1 text-[#B9C6E4] hover:text-white hover:no-underline";
+const link = "block py-1 text-[#B9C6E4] hover:text-white";
 const heading = "mb-3 text-sm font-semibold text-white";
 
 export async function Footer() {
   const [settings, categories] = await Promise.all([getSettings(), getCategories()]);
+  const seller = settings.seller_name ?? settings.store_name;
   const payments = [settings.online_payment_enabled ? "UPI, cards, net banking" : null, settings.cod_enabled ? "Cash on delivery" : null].filter(Boolean).join(", ");
 
   return (
     <footer className="mt-12 bg-navy text-sm text-[#B9C6E4]">
       <div className="shell grid gap-8 pb-7 pt-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
-          <p className="font-heading text-2xl font-bold text-white">{settings.store_name}</p>
-          {settings.tagline && <p className="mt-3 max-w-xs">{settings.tagline}</p>}
+          <Image src="/logo.png" alt={settings.store_name} width={250} height={208} className="mb-3 h-14 w-auto" />
+          <p className="max-w-xs">
+            {settings.tagline ?? settings.store_name}
+            {settings.seller_name ? `, sold by ${settings.seller_name}${settings.seller_city ? `, ${settings.seller_city}` : ""}.` : ""}
+          </p>
         </div>
 
         <nav aria-label="Shop by category">
@@ -44,25 +50,25 @@ export async function Footer() {
           </Link>
         </nav>
 
-        <div>
+        <nav aria-label="Help">
           <p className={heading}>Help</p>
-          <p className="py-1">Cancel any order before it is packed.</p>
-          {settings.support_phone && (
-            <a href={`tel:${settings.support_phone.replace(/\s+/g, "")}`} className={link}>
-              Call {settings.support_phone}
-            </a>
-          )}
-          {settings.support_email && (
-            <a href={`mailto:${settings.support_email}`} className={link}>
-              {settings.support_email}
-            </a>
-          )}
-        </div>
+          <Link href="/contact" className={link}>
+            Contact us
+          </Link>
+          <Link href="/account/orders" className={link}>
+            Track order
+          </Link>
+          {POLICY_LINKS.map((policy) => (
+            <Link key={policy.slug} href={`/policies/${policy.slug}`} className={link}>
+              {policy.title}
+            </Link>
+          ))}
+        </nav>
       </div>
 
       <div className="border-t border-white/10">
         <div className="shell flex flex-wrap justify-between gap-2 py-3.5 text-[13px]">
-          <span>{settings.store_name}. All rights reserved.</span>
+          <span>{seller}. All rights reserved.</span>
           {payments && <span>{payments}</span>}
         </div>
       </div>

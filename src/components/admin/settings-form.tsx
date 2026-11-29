@@ -20,8 +20,10 @@ export function SettingsForm({ settings }: { settings: StoreSettings }) {
         <Field name="tagline" label="Tagline" state={state} defaultValue={settings.tagline ?? ""} maxLength={120} hint="One line about the store." />
         <Field name="hero_title" label="Home page headline" state={state} defaultValue={settings.hero_title ?? ""} maxLength={80} />
         <Field name="hero_subtitle" label="Home page text" state={state} defaultValue={settings.hero_subtitle ?? ""} maxLength={200} />
-        <Field name="support_phone" label="Support phone" state={state} defaultValue={settings.support_phone ?? ""} type="tel" maxLength={20} hint="Optional. Shown in the footer." />
-        <Field name="support_email" label="Support email" state={state} defaultValue={settings.support_email ?? ""} type="email" hint="Optional. Shown in the footer." />
+        <Field name="seller_name" label="Sold by" state={state} defaultValue={settings.seller_name ?? ""} maxLength={80} hint="The business that sells the products. Shown in the top bar, footer and Contact page." />
+        <Field name="seller_city" label="City" state={state} defaultValue={settings.seller_city ?? ""} maxLength={60} />
+        <Field name="support_phone" label="Support phone" state={state} defaultValue={settings.support_phone ?? ""} type="tel" maxLength={20} hint="Optional. Shown in the top bar and on the Contact page." />
+        <Field name="support_email" label="Support email" state={state} defaultValue={settings.support_email ?? ""} type="email" hint="Optional. Shown on the Contact page." />
       </section>
 
       <section className="grid gap-4 panel p-5 sm:grid-cols-2" aria-labelledby="settings-delivery">

@@ -208,6 +208,36 @@ export type Database = {
         }
         Relationships: []
       }
+      contact_messages: {
+        Row: {
+          created_at: string
+          id: number
+          is_read: boolean
+          message: string
+          name: string
+          phone: string
+          topic: string
+        }
+        Insert: {
+          created_at?: string
+          id?: never
+          is_read?: boolean
+          message: string
+          name: string
+          phone: string
+          topic: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          is_read?: boolean
+          message?: string
+          name?: string
+          phone?: string
+          topic?: string
+        }
+        Relationships: []
+      }
       order_events: {
         Row: {
           created_at: string
@@ -557,6 +587,8 @@ export type Database = {
           id: boolean
           online_payment_enabled: boolean
           payment_test_mode: boolean
+          seller_city: string | null
+          seller_name: string | null
           shipping_fee: number
           store_name: string
           support_email: string | null
@@ -573,6 +605,8 @@ export type Database = {
           id?: boolean
           online_payment_enabled?: boolean
           payment_test_mode?: boolean
+          seller_city?: string | null
+          seller_name?: string | null
           shipping_fee?: number
           store_name?: string
           support_email?: string | null
@@ -589,6 +623,8 @@ export type Database = {
           id?: boolean
           online_payment_enabled?: boolean
           payment_test_mode?: boolean
+          seller_city?: string | null
+          seller_name?: string | null
           shipping_fee?: number
           store_name?: string
           support_email?: string | null

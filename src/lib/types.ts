@@ -8,6 +8,8 @@ export interface StoreSettings {
   hero_image_path: string | null;
   support_phone: string | null;
   support_email: string | null;
+  seller_name: string | null;
+  seller_city: string | null;
   shipping_fee: number;
   free_shipping_min: number;
   cod_enabled: boolean;

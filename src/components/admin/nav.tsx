@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, FolderTree, LayoutDashboard, LayoutList, Receipt, Settings, Users } from "lucide-react";
+import { Boxes, FolderTree, LayoutDashboard, LayoutList, Mail, Receipt, Settings, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/admin/categories", label: "Categories", icon: FolderTree, adminOnly: false },
   { href: "/admin/collections", label: "Home page shelves", icon: LayoutList, adminOnly: false },
   { href: "/admin/customers", label: "Customers", icon: Users, adminOnly: false },
+  { href: "/admin/messages", label: "Messages", icon: Mail, adminOnly: false },
   { href: "/admin/settings", label: "Store settings", icon: Settings, adminOnly: true },
 ];
 

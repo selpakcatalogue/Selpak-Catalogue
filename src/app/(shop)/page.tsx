@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Banknote, PackageCheck, ShieldCheck, Truck } from "lucide-react";
+import { Banknote, Package, PackageCheck, ShieldCheck, Truck } from "lucide-react";
 import { ProductShelf } from "@/components/shop/product-shelf";
 import { getCategories, getHomeCollections, getProducts, getSettings } from "@/lib/catalog";
 import { formatPrice, imageUrl } from "@/lib/format";
@@ -82,7 +82,12 @@ export default async function HomePage() {
                 className="block h-full rounded-lg border bg-card p-3.5 text-center text-ink transition hover:-translate-y-0.5 hover:no-underline hover:shadow-card"
               >
                 <span className="relative mb-2.5 block h-[92px] rounded-lg bg-[var(--blue-50)]">
-                  <Image src={imageUrl(category.image_path)} alt="" fill sizes="160px" className="object-contain p-2.5 mix-blend-multiply" />
+                  {category.image_path ? (
+                    <Image src={imageUrl(category.image_path)} alt="" fill sizes="160px" className="object-contain p-2.5 mix-blend-multiply" />
+                  ) : (
+                    // A category the store owner has not given a photo yet.
+                    <Package className="absolute inset-0 m-auto size-10 text-[var(--blue-500)]" strokeWidth={1.5} aria-hidden />
+                  )}
                 </span>
                 <b className="block text-[15px]">{category.name}</b>
                 {category.description && <span className="hidden text-xs text-muted-foreground sm:block">{category.description}</span>}

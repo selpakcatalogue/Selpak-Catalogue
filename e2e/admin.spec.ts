@@ -95,6 +95,37 @@ test.describe.serial("admin panel", () => {
     expect(errors).toEqual([]);
   });
 
+  test("a message from the Contact page reaches Admin → Messages", async ({ page, browser }) => {
+    const text = `Automatic test message ${stamp}`;
+
+    // A signed-out shopper writes in
+    const shopper = await (await browser.newContext()).newPage();
+    await shopper.goto("/contact");
+    await expect(shopper.getByRole("heading", { level: 1, name: "Contact us" })).toBeVisible();
+    await shopper.getByRole("button", { name: "Send message" }).click();
+    await expect(shopper.getByText("Enter your name.")).toBeVisible();
+    await expect(shopper.getByText("Enter a 10-digit mobile number.")).toBeVisible();
+    await shopper.getByLabel("Name").fill("Test Shopper");
+    await shopper.getByLabel("Mobile number").fill("9876543210");
+    await shopper.getByLabel("Topic").selectOption("Product question");
+    await shopper.getByLabel("Message").fill(text);
+    await shopper.getByRole("button", { name: "Send message" }).click();
+    await expect(shopper.getByRole("heading", { name: "Message sent" })).toBeVisible();
+    await shopper.context().close();
+
+    // Staff see it, tick it off and delete it
+    await signIn(page, ADMIN, "/admin");
+    await page.goto("/admin/messages");
+    const item = visible(page.locator("li", { hasText: text }));
+    await expect(item).toBeVisible();
+    await expect(item).toContainText("Product question");
+    await item.getByRole("button", { name: /Mark as done/ }).click();
+    await expect(item.getByRole("button", { name: /Mark as not done/ })).toBeVisible();
+    await item.getByRole("button", { name: "Delete message" }).click();
+    await item.getByRole("button", { name: "Yes, delete it" }).click();
+    await expect(page.locator("li", { hasText: text })).toHaveCount(0);
+  });
+
   test("a category that still has products cannot be deleted", async ({ page }) => {
     await signIn(page, ADMIN, "/admin");
     await page.goto("/admin/categories");

@@ -8,7 +8,7 @@ export default async function AdminSettings() {
   const { supabase } = await requireStaffPage(true);
   const { data: settings } = await supabase
     .from("store_settings")
-    .select("store_name, tagline, hero_title, hero_subtitle, hero_image_path, support_phone, support_email, shipping_fee, free_shipping_min, cod_enabled, online_payment_enabled, payment_test_mode")
+    .select("store_name, tagline, hero_title, hero_subtitle, hero_image_path, support_phone, support_email, seller_name, seller_city, shipping_fee, free_shipping_min, cod_enabled, online_payment_enabled, payment_test_mode")
     .single();
 
   if (!settings) {

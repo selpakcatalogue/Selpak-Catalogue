@@ -67,6 +67,29 @@ test.describe("storefront", () => {
     await expect(page.getByRole("heading", { name: "This page is not on our shelves" })).toBeVisible();
   });
 
+  test("policy pages open from the footer, and a new empty category says products are coming", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("navigation", { name: "Help" }).getByRole("link", { name: "Shipping policy" }).click();
+    await page.waitForURL("**/policies/shipping");
+    await expect(page.getByRole("heading", { level: 1, name: "Shipping policy" })).toBeVisible();
+    await expect(visible(page.getByRole("heading", { name: "Delivery charges" }))).toBeVisible();
+    await page.getByRole("navigation", { name: "Policies" }).getByRole("link", { name: "Returns & refunds" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Returns & refunds" })).toBeVisible();
+
+    await page.goto("/category/laundry-care");
+    await expect(page.getByRole("heading", { level: 1, name: "Laundry Care" })).toBeVisible();
+    await expect(visible(page.getByText("Products are coming soon"))).toBeVisible();
+  });
+
+  test("the logo is shown in the header and links home", async ({ page }) => {
+    await page.goto("/shop");
+    const logo = page.getByRole("banner").getByRole("img").first();
+    await expect(logo).toBeVisible();
+    expect(await logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await page.getByRole("banner").getByRole("link").first().click();
+    await page.waitForURL((url) => url.pathname === "/");
+  });
+
   test("sitemap and robots are served", async ({ request }) => {
     const sitemap = await request.get("/sitemap.xml");
     expect(sitemap.ok()).toBeTruthy();
@@ -76,7 +99,7 @@ test.describe("storefront", () => {
   });
 
   test("pages have one main heading, a language and alt text on every image", async ({ page }) => {
-    for (const path of ["/", "/shop", "/category/hanky", "/product/kt-4", "/cart", "/login", "/register"]) {
+    for (const path of ["/", "/shop", "/category/hanky", "/product/kt-4", "/cart", "/login", "/register", "/contact", "/policies/privacy"]) {
       await page.goto(path);
       await expect(visible(page.locator("h1")), `one h1 on ${path}`).toHaveCount(1);
       await expect(page.locator("html")).toHaveAttribute("lang", "en-IN");
