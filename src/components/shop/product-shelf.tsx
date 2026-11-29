@@ -36,7 +36,14 @@ export function ProductTile({ product, eager = false }: { product: ProductSummar
             {product.brand ? `${product.brand} ${product.name}` : product.name}
           </Link>
         </h3>
-        <p className="text-[13px] text-muted-foreground">{product.size_label}</p>
+        <p className="text-[13px] text-muted-foreground">
+          {product.size_label}
+          {product.other_sizes > 0 && (
+            <span className="font-semibold text-blue-700">
+              {product.size_label ? ", " : ""}+{product.other_sizes} more {product.other_sizes === 1 ? "size" : "sizes"}
+            </span>
+          )}
+        </p>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
           <PriceTag mrp={product.mrp} price={product.price} />
           <AddToCart productId={product.id} name={title} stock={product.stock} />

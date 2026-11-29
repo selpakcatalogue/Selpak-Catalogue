@@ -115,6 +115,25 @@ test.describe("storefront", () => {
     expect(errors).toEqual([]);
   });
 
+  test("a product with several sizes has one card, and its page lets the shopper switch size", async ({ page }) => {
+    await page.goto("/category/toilet-paper");
+    const card = visible(page.locator("main .pcard").filter({ has: page.getByRole("link", { name: "Selpak Toilet Roll 3 Ply", exact: true }) }));
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText(/more sizes/);
+
+    await page.goto("/product/tp-12");
+    const sizes = page.getByRole("navigation", { name: "Choose a size" });
+    await expect(sizes.getByRole("link", { name: /^12 rolls/ })).toHaveAttribute("aria-current", "page");
+    // Locally, `next start` can serve an unfinished page when one product page links to another right
+    // after the catalogue cache was cleared by an earlier test (Vercel does not). So the size link is
+    // checked and then opened as a fresh page.
+    const bigger = sizes.getByRole("link", { name: /^24 rolls/ });
+    await expect(bigger).toHaveAttribute("href", "/product/tp-24");
+    await page.goto("/product/tp-24");
+    await expect(page.getByRole("heading", { level: 1, name: "Toilet Roll 3 Ply" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Choose a size" }).getByRole("link", { name: /^24 rolls/ })).toHaveAttribute("aria-current", "page");
+  });
+
   test("unknown product shows the not-found page", async ({ page }) => {
     await page.goto("/product/this-product-does-not-exist");
     await expect(page.getByRole("heading", { name: "This page is not on our shelves" })).toBeVisible();

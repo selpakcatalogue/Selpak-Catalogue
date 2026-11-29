@@ -4,6 +4,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import type {
   Brand,
   Category,
+  ProductSize,
   HomeCollection,
   ProductDetail,
   ProductFilter,
@@ -21,7 +22,7 @@ export const CATALOG_TAG = "catalog";
 export const PAGE_SIZE = 24;
 
 const SUMMARY_COLUMNS =
-  "id, name, slug, size_label, mrp, price, stock, badge, brands(name), product_images(path, alt, sort_order)";
+  "id, name, slug, size_label, mrp, price, stock, badge, brands(name), product_images(path, alt, sort_order), other_sizes:products!variant_of(count)";
 
 interface SummaryRow {
   id: number;
@@ -34,6 +35,7 @@ interface SummaryRow {
   badge: string | null;
   brands: { name: string } | null;
   product_images: { path: string; alt: string | null; sort_order: number }[];
+  other_sizes?: { count: number }[];
 }
 
 function toSummary(row: SummaryRow): ProductSummary {
@@ -49,6 +51,7 @@ function toSummary(row: SummaryRow): ProductSummary {
     badge: row.badge,
     brand: row.brands?.name ?? null,
     image: first ? { path: first.path, alt: first.alt } : null,
+    other_sizes: row.other_sizes?.[0]?.count ?? 0,
   };
 }
 
@@ -114,7 +117,8 @@ export async function getProducts(filter: ProductFilter = {}): Promise<ProductPa
   let query = createPublicClient()
     .from("products")
     .select(SUMMARY_COLUMNS, { count: "exact" })
-    .eq("is_active", true);
+    .eq("is_active", true)
+    .is("variant_of", null); // one card per product; other sizes are chosen on the product page
 
   if (filter.categoryId) query = query.in("category_id", withSubcategories(await getCategories(), filter.categoryId));
   if (filter.brandIds?.length) query = query.in("brand_id", filter.brandIds);
@@ -158,7 +162,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
   const { data, error } = await createPublicClient()
     .from("products")
     .select(
-      "id, name, slug, size_label, mrp, price, stock, badge, description, sku, barcode, brands(name, slug), categories(name, slug), product_images(path, alt, sort_order)",
+      "id, name, slug, size_label, mrp, price, stock, badge, description, sku, barcode, variant_of, brands(name, slug), categories(name, slug), product_images(path, alt, sort_order)",
     )
     .eq("slug", slug)
     .eq("is_active", true)
@@ -167,6 +171,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
   if (!data) return null;
 
   const row = data as unknown as SummaryRow & {
+    variant_of: number | null;
     description: string | null;
     sku: string | null;
     barcode: string | null;
@@ -184,11 +189,26 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
     images,
     category: row.categories,
     brand_slug: row.brands?.slug ?? null,
+    sizes: await getProductSizes(row.variant_of ?? row.id),
   };
 }
 
-/** Other products from the same category, for the "More from this aisle" shelf. */
-export async function getRelatedProducts(categorySlug: string, excludeId: number): Promise<ProductSummary[]> {
+/** Every size on sale of the product group led by `mainId`, cheapest first. Empty when there is only one. */
+async function getProductSizes(mainId: number): Promise<ProductSize[]> {
+  const { data, error } = await createPublicClient()
+    .from("products")
+    .select("id, slug, size_label, price, mrp, stock")
+    .eq("is_active", true)
+    .or(`id.eq.${mainId},variant_of.eq.${mainId}`)
+    .order("price")
+    .order("id");
+  if (error) throw new Error(`Could not load the sizes: ${error.message}`);
+  if (data.length < 2) return [];
+  return data.map((s) => ({ ...s, price: Number(s.price), mrp: Number(s.mrp) }));
+}
+
+/** Other products from the same category, for the "More from this aisle" shelf (never another size of this one). */
+export async function getRelatedProducts(categorySlug: string, excludeIds: number[]): Promise<ProductSummary[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(CATALOG_TAG);
@@ -200,7 +220,8 @@ export async function getRelatedProducts(categorySlug: string, excludeId: number
     .select(SUMMARY_COLUMNS)
     .eq("is_active", true)
     .eq("category_id", category.id)
-    .neq("id", excludeId)
+    .is("variant_of", null)
+    .not("id", "in", `(${excludeIds.join(",")})`)
     .order("price")
     .limit(6);
   if (error) throw new Error(`Could not load related products: ${error.message}`);
@@ -268,6 +289,7 @@ export async function getSearchSuggestions(q: string): Promise<SearchSuggestions
       .from("products")
       .select("name, slug, size_label, price, brands(name), product_images(path, sort_order)")
       .eq("is_active", true)
+      .is("variant_of", null)
       .ilike("name", likePattern(term))
       .order("is_featured", { ascending: false })
       .order("name")

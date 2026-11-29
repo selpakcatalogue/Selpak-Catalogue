@@ -21,6 +21,8 @@ export function CheckoutForm({
   onlineEnabled,
   testMode,
   buyNow,
+  couponCode,
+  clientToken,
 }: {
   addresses: Address[];
   total: number;
@@ -29,6 +31,10 @@ export function CheckoutForm({
   testMode: boolean;
   /** Set when the customer pressed "Buy now" on one product. */
   buyNow?: { productId: number; quantity: number };
+  /** A coupon the database already accepted for this basket. */
+  couponCode?: string;
+  /** Sent with the order so a second press of the button cannot place it twice. */
+  clientToken: string;
 }) {
   const [state, action, pending] = useActionState(placeOrder, initial);
   const defaultAddress = addresses.find((a) => a.is_default) ?? addresses[0];
@@ -49,6 +55,8 @@ export function CheckoutForm({
           <>
             {/* The order form holds only the address choice; later fields join it through form="order-form". */}
             <form id="order-form" action={action}>
+              <input type="hidden" name="client_token" value={clientToken} />
+              {couponCode && <input type="hidden" name="coupon_code" value={couponCode} />}
               {buyNow && (
                 <>
                   <input type="hidden" name="buy_product_id" value={buyNow.productId} />

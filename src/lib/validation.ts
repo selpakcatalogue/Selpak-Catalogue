@@ -72,6 +72,7 @@ export const productSchema = z
     badge: optionalText(24),
     is_featured: checkbox,
     is_active: checkbox,
+    variant_of: z.coerce.number().int().positive().optional().or(z.literal("").transform(() => undefined)),
   })
   .refine((value) => value.price <= value.mrp, { path: ["price"], message: "Selling price cannot be more than MRP." });
 
@@ -82,6 +83,43 @@ export const categorySchema = z.object({
   is_active: checkbox,
   parent_id: z.coerce.number().int().positive().optional().or(z.literal("").transform(() => undefined)),
 });
+
+const optionalWhole = (label: string) =>
+  z.preprocess(
+    (value) => (value === "" || value === undefined ? undefined : value),
+    z.coerce.number({ error: `Enter ${label} as a whole number.` }).int(`Enter ${label} as a whole number.`).min(1, "Use 1 or more, or leave it empty.").max(1_000_000).optional(),
+  );
+const optionalAmount = z.preprocess(
+  (value) => (value === "" || value === undefined ? undefined : value),
+  z.coerce.number({ error: "Enter an amount in rupees." }).positive("Use an amount above 0, or leave it empty.").max(999999).optional(),
+);
+const optionalDate = z
+  .string()
+  .trim()
+  .regex(/^(\d{4}-\d{2}-\d{2})?$/, "Pick a date.")
+  .optional()
+  .default("");
+
+export const couponSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z0-9]{3,20}$/, "Use 3 to 20 letters or numbers, no spaces (for example SAVE10)."),
+    description: optionalText(120),
+    kind: z.enum(["percent", "flat"], { error: "Choose the kind of discount." }),
+    value: z.coerce.number({ error: "Enter the discount as a number." }).positive("The discount must be more than 0.").max(99999, "That discount is too large."),
+    min_order: z.coerce.number({ error: "Enter an amount in rupees." }).min(0, "This cannot be less than 0.").max(999999).default(0),
+    max_discount: optionalAmount,
+    starts_on: optionalDate,
+    ends_on: optionalDate,
+    usage_limit: optionalWhole("the total number of uses"),
+    per_customer_limit: z.coerce.number({ error: "Enter a whole number." }).int("Enter a whole number.").min(1, "Use 1 or more.").max(1000).default(1),
+    is_active: checkbox,
+  })
+  .refine((v) => v.kind !== "percent" || v.value <= 90, { path: ["value"], message: "A percentage discount can be at most 90%." })
+  .refine((v) => !v.starts_on || !v.ends_on || v.ends_on >= v.starts_on, { path: ["ends_on"], message: "The last day must be on or after the first day." });
 
 export const collectionSchema = z.object({
   title: z.string().trim().min(2, "Enter a title.").max(60, "Keep the title under 60 characters."),

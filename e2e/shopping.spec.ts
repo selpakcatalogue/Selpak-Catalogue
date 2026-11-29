@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { CUSTOMER, emptyCart, ensureAddress, expectCartCount, signIn, visible, watchConsole } from "./helpers";
+import { ADMIN, CUSTOMER, emptyCart, ensureAddress, expectCartCount, signIn, signInAdmin, visible, watchConsole } from "./helpers";
 
 test.describe.serial("shopping", () => {
   test.beforeAll(async ({ browser }) => {
@@ -119,6 +119,66 @@ test.describe.serial("shopping", () => {
     await page.getByRole("button", { name: "Yes, cancel order" }).click();
     await expect(page.getByText("Cancelled", { exact: true }).first()).toBeVisible();
     await emptyCart(page);
+  });
+
+  test("a coupon made by the admin gives its discount at checkout and shows on the bill", async ({ page, browser }) => {
+    // The admin makes sure the test coupon exists and is switched on: 10% off, up to ₹30, orders of ₹100 or more.
+    const admin = await (await browser.newContext({ baseURL: test.info().project.use.baseURL })).newPage();
+    await signInAdmin(admin, ADMIN);
+    await admin.goto("/admin/coupons");
+    const row = visible(admin.locator("li", { has: admin.locator("summary", { hasText: "E2ETEST" }) }));
+    if ((await row.count()) === 0) {
+      const form = admin.locator('section[aria-labelledby="new-coupon"]');
+      await form.getByLabel("Coupon code").fill("e2etest");
+      await form.getByLabel("Discount (%)").fill("10");
+      await form.getByLabel("Minimum order (₹)").fill("100");
+      await form.getByLabel("Largest discount (₹)").fill("30");
+      await form.getByRole("button", { name: "Add coupon" }).click();
+      await expect(row).toBeVisible();
+    } else {
+      await row.locator("summary").click();
+      const on = row.getByRole("checkbox", { name: /^Coupon is on/ });
+      if (!(await on.isChecked())) {
+        await on.check();
+        await row.getByRole("button", { name: "Save coupon" }).click();
+        await expect(row.getByText("Coupon saved.")).toBeVisible();
+      }
+    }
+    await admin.context().close();
+
+    // The customer buys one Hanky Classic (₹280): 10% is ₹28
+    await signIn(page, CUSTOMER);
+    await page.goto("/product/hanky-classic");
+    await visible(page.getByRole("button", { name: "Buy now" })).first().click();
+    await page.waitForURL(/\/checkout\?buy=\d+&qty=1/);
+    await ensureAddress(page);
+    const summary = page.getByRole("complementary", { name: "Buying now" });
+
+    await summary.getByLabel("Coupon code").fill("nope123");
+    await summary.getByRole("button", { name: "Apply" }).click();
+    await expect(page.getByRole("complementary", { name: "Buying now" }).getByRole("alert")).toHaveText("This coupon code is not valid.");
+
+    await page.getByRole("complementary", { name: "Buying now" }).getByLabel("Coupon code").fill("e2etest");
+    await page.getByRole("complementary", { name: "Buying now" }).getByRole("button", { name: "Apply" }).click();
+    await expect(summary.getByText("E2ETEST applied: you save ₹28")).toBeVisible();
+    await expect(summary).toContainText("Coupon (E2ETEST)");
+
+    await page.getByRole("radio", { name: /Cash on delivery/ }).check();
+    await page.getByRole("button", { name: /Place order for/ }).first().click();
+    await page.waitForURL(/\/account\/orders\/\d+\?placed=1/);
+    const orderUrl = page.url();
+    await expect(visible(page.locator("main"))).toContainText("Coupon (E2ETEST)");
+    await expect(visible(page.locator("main"))).toContainText("-₹28");
+
+    // The same customer cannot use it twice while that order stands
+    await page.goto("/checkout?buy=31&qty=1&coupon=E2ETEST");
+    await expect(page.getByRole("complementary", { name: "Buying now" }).getByRole("alert")).toHaveText("You have already used this coupon.");
+
+    // Tidy up: cancelling the order frees the coupon again
+    await page.goto(orderUrl);
+    await page.getByRole("button", { name: "Cancel order" }).click();
+    await page.getByRole("button", { name: "Yes, cancel order" }).click();
+    await expect(page.getByText("Cancelled", { exact: true }).first()).toBeVisible();
   });
 
   test("checkout and account are closed to signed-out visitors", async ({ page }) => {

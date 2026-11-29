@@ -12,6 +12,7 @@ import type { createClient } from "@/lib/supabase/server";
 import {
   categorySchema,
   collectionSchema,
+  couponSchema,
   fieldErrors,
   formToObject,
   productSchema,
@@ -90,7 +91,22 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     }
   }
 
-  const row = {
+  const row: {
+    name: string;
+    category_id: number;
+    brand_id: number | null;
+    size_label: string | null;
+    description: string | null;
+    sku: string | null;
+    barcode: string | null;
+    mrp: number;
+    price: number;
+    stock: number;
+    badge: string | null;
+    is_featured: boolean;
+    is_active: boolean;
+    variant_of?: number | null;
+  } = {
     name: values.name,
     category_id: values.category_id,
     brand_id: brandId,
@@ -105,15 +121,21 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     is_featured: values.is_featured,
     is_active: values.is_active,
   };
+  // The choice is switched off on a main product that has sizes linked to it; then leave it as it is.
+  if (formData.has("variant_of")) row.variant_of = values.variant_of ?? null;
+  const saveError = (error: { code?: string; message: string }): FormState =>
+    error.code === "P0001"
+      ? { ok: false, message: error.message, errors: { variant_of: error.message } }
+      : { ok: false, message: error.code === "23505" ? "Another product already uses this product code (SKU)." : "Could not save the product. Try again." };
 
   let productId = id;
   if (id) {
     const { error } = await supabase.from("products").update(row).eq("id", id);
-    if (error) return { ok: false, message: error.code === "23505" ? "Another product already uses this product code (SKU)." : "Could not save the product. Try again." };
+    if (error) return saveError(error);
   } else {
     const slug = await uniqueSlug(supabase, "products", [values.name, values.size_label].filter(Boolean).join(" "));
     const { data, error } = await supabase.from("products").insert({ ...row, slug }).select("id").single();
-    if (error) return { ok: false, message: error.code === "23505" ? "Another product already uses this product code (SKU)." : "Could not save the product. Try again." };
+    if (error) return saveError(error);
     productId = data.id;
   }
 
@@ -139,7 +161,8 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
 
   await logAction(supabase, id ? "updated" : "created", "product", productId, [values.name, values.size_label].filter(Boolean).join(", "));
   updateTag(CATALOG_TAG);
-  if (!id) redirect(`/admin/products/${productId}?saved=1`);
+  // A new product opens its edit page; say so there if a photo did not upload, so it is never lost silently.
+  if (!id) redirect(`/admin/products/${productId}?saved=1${problems.length ? "&photos=failed" : ""}`);
   refresh();
   if (problems.length > 0) return { ok: false, message: `Product saved, but: ${problems.join(" ")}` };
   return { ok: true, message: values.is_active ? "Product saved. It is live on the store." : "Product saved. It is hidden from the store." };
@@ -219,6 +242,44 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
   refresh();
   await logAction(supabase, id ? "updated" : "created", "category", id, values.name);
   return { ok: true, message: id ? "Category saved." : "Category added. It now shows in the store menu." };
+}
+
+// ---------- coupons (admin only) ----------
+
+/** Dates are picked as days in India; a coupon runs from the start of its first day to the end of its last. */
+const istDayStart = (day: string) => (day ? `${day}T00:00:00+05:30` : null);
+const istDayEnd = (day: string) => (day ? `${day}T23:59:59+05:30` : null);
+
+export async function saveCoupon(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, role } = await getStaff();
+  if (role !== "admin") return NOT_ALLOWED;
+
+  const parsed = couponSchema.safeParse(formToObject(formData));
+  if (!parsed.success) return { ok: false, message: "Check the fields marked below.", errors: fieldErrors(parsed.error) };
+  const v = parsed.data;
+  const id = Number(formData.get("id")) || null;
+  const row = {
+    code: v.code,
+    description: v.description || null,
+    kind: v.kind,
+    value: v.value,
+    min_order: v.min_order,
+    max_discount: v.kind === "percent" ? (v.max_discount ?? null) : null,
+    starts_at: istDayStart(v.starts_on),
+    ends_at: istDayEnd(v.ends_on),
+    usage_limit: v.usage_limit ?? null,
+    per_customer_limit: v.per_customer_limit,
+    is_active: v.is_active,
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = id ? await supabase.from("coupons").update(row).eq("id", id) : await supabase.from("coupons").insert(row);
+  if (error) {
+    if (error.code === "23505") return { ok: false, message: "Another coupon already uses this code.", errors: { code: "Another coupon already uses this code." } };
+    return { ok: false, message: "Could not save the coupon. Try again." };
+  }
+  refresh();
+  await logAction(supabase, id ? "updated" : "created", "coupon", id, v.code);
+  return { ok: true, message: id ? "Coupon saved." : `Coupon ${v.code} added. Customers can use it at checkout.` };
 }
 
 // ---------- deletion requests, approval and the recycle bin ----------

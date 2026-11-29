@@ -7,6 +7,7 @@ import { CancelOrder } from "@/components/account/cancel-order";
 import { CartRefresh } from "@/components/shop/cart-refresh";
 import { formatDateTime, formatPrice, imageUrl } from "@/lib/format";
 import { ORDER_STATUS_LABEL, ORDER_STEPS, paymentLabel, statusTone } from "@/lib/orders";
+import { OrderBill } from "@/components/shop/order-bill";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 async function OrderContent({ params, searchParams }: Pick<PageProps<"/account/orders/[id]">, "params" | "searchParams">) {
@@ -21,7 +22,7 @@ async function OrderContent({ params, searchParams }: Pick<PageProps<"/account/o
   const { data: order } = await supabase
     .from("orders")
     .select(
-      "id, order_number, status, payment_method, payment_status, subtotal, shipping_fee, total, ship_name, ship_phone, ship_line1, ship_line2, ship_city, ship_state, ship_pincode, courier, tracking_number, tracking_url, note, created_at, order_items(id, product_name, size_label, image_path, unit_price, quantity, line_total), order_events(id, status, note, created_at)",
+      "id, order_number, status, payment_method, payment_status, subtotal, discount, coupon_code, shipping_fee, total, ship_name, ship_phone, ship_line1, ship_line2, ship_city, ship_state, ship_pincode, courier, tracking_number, tracking_url, note, created_at, order_items(id, product_name, size_label, image_path, mrp, unit_price, quantity, line_total), order_events(id, status, note, created_at)",
     )
     .eq("id", orderId)
     .eq("user_id", userId)
@@ -140,20 +141,7 @@ async function OrderContent({ params, searchParams }: Pick<PageProps<"/account/o
         <aside className="h-fit space-y-6 panel p-6">
           <div>
             <h2 className="mb-2 font-bold">Payment</h2>
-            <dl className="tabular space-y-1.5 text-sm">
-              <div className="flex justify-between">
-                <dt>Items</dt>
-                <dd>{formatPrice(Number(order.subtotal))}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt>Delivery</dt>
-                <dd>{Number(order.shipping_fee) === 0 ? "Free" : formatPrice(Number(order.shipping_fee))}</dd>
-              </div>
-              <div className="flex justify-between border-t pt-2 text-base font-bold">
-                <dt>Total</dt>
-                <dd>{formatPrice(Number(order.total))}</dd>
-              </div>
-            </dl>
+            <OrderBill order={order} items={order.order_items} />
             <p className="mt-2 text-sm text-muted-foreground">{paymentLabel(order.payment_method, order.payment_status)}</p>
           </div>
           <div>

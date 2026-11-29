@@ -57,6 +57,18 @@ export interface ProductSummary {
   badge: string | null;
   brand: string | null;
   image: ProductImage | null;
+  /** How many other sizes of this product are on sale (0 when it comes in one size). */
+  other_sizes: number;
+}
+
+/** One size of a product, for the size buttons on the product page. */
+export interface ProductSize {
+  id: number;
+  slug: string;
+  size_label: string | null;
+  price: number;
+  mrp: number;
+  stock: number;
 }
 
 export interface ProductDetail extends ProductSummary {
@@ -66,6 +78,8 @@ export interface ProductDetail extends ProductSummary {
   images: ProductImage[];
   category: { name: string; slug: string };
   brand_slug: string | null;
+  /** Every size of this product that is on sale, this one included, cheapest first. Empty for a single-size product. */
+  sizes: ProductSize[];
 }
 
 export type ProductSort = "featured" | "price-asc" | "price-desc" | "newest" | "name";

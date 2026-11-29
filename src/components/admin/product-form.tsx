@@ -24,6 +24,8 @@ export interface ProductFormValues {
   badge: string;
   is_featured: boolean;
   is_active: boolean;
+  /** The main product this one is another size of. */
+  variant_of: number | null;
   images: { id: number; path: string }[];
 }
 
@@ -33,12 +35,18 @@ export function ProductForm({
   product,
   categories,
   brands,
+  mainProducts,
+  otherSizes = 0,
   isAdmin = false,
   pendingSince = null,
 }: {
   product: ProductFormValues;
   categories: { id: number; name: string }[];
   brands: string[];
+  /** Products another size can be linked to (main products only). */
+  mainProducts: { id: number; label: string }[];
+  /** How many other sizes are linked to this product. */
+  otherSizes?: number;
   isAdmin?: boolean;
   /** When a deletion request for this product is waiting, when it was sent. */
   pendingSince?: string | null;
@@ -69,6 +77,36 @@ export function ProductForm({
                   {category.name}
                 </option>
               ))}
+            </select>
+          </Field>
+          <Field
+            name="variant_of"
+            label="Another size of"
+            state={state}
+            className="sm:col-span-2"
+            hint={
+              otherSizes > 0
+                ? `This is the main product: ${otherSizes} other ${otherSizes === 1 ? "size is" : "sizes are"} linked to it, and shoppers choose between them on its page.`
+                : "Optional. If this is the same product in another pack size, pick it here. The sizes then share one card in the store and one category."
+            }
+          >
+            <select
+              id="field-variant_of"
+              name="variant_of"
+              defaultValue={product.variant_of ?? ""}
+              disabled={otherSizes > 0}
+              className={inputClass}
+              aria-describedby="field-variant_of-hint"
+              aria-invalid={state.errors?.variant_of ? true : undefined}
+            >
+              <option value="">Nothing (its own product)</option>
+              {mainProducts
+                .filter((p) => p.id !== product.id)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
             </select>
           </Field>
           <Field name="brand" label="Brand" state={state} defaultValue={product.brand} list="brand-options" maxLength={60} hint="Pick one from the list or type a new brand." />

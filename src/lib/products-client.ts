@@ -26,6 +26,7 @@ export async function fetchProductsByIds(
       badge: row.badge,
       brand: row.brands?.name ?? null,
       image: first ? { path: first.path, alt: first.alt } : null,
+      other_sizes: 0,
     };
   });
 }

@@ -7,6 +7,7 @@ import { Gallery } from "@/components/shop/gallery";
 import { PriceTag } from "@/components/shop/price-tag";
 import { ProductShelf } from "@/components/shop/product-shelf";
 import { RecentlyViewed, TrackView } from "@/components/shop/recently-viewed";
+import { SizePicker } from "@/components/shop/size-picker";
 import { WishlistButton } from "@/components/shop/wishlist-button";
 import { getAllProductSlugs, getCategories, getProductBySlug, getRelatedProducts, getSettings } from "@/lib/catalog";
 import { SITE_URL } from "@/lib/env";
@@ -39,7 +40,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
   const product = await getProductBySlug(slug);
   if (!product) notFound();
 
-  const [settings, related, categories] = await Promise.all([getSettings(), getRelatedProducts(product.category.slug, product.id), getCategories()]);
+  const [settings, related, categories] = await Promise.all([getSettings(), getRelatedProducts(product.category.slug, [product.id, ...product.sizes.map((s) => s.id)]), getCategories()]);
   const parentId = categories.find((c) => c.slug === product.category.slug)?.parent_id;
   const mainCategory = parentId ? categories.find((c) => c.id === parentId) : undefined;
   const title = productTitle(product.name, product.size_label);
@@ -107,6 +108,8 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
               {product.badge}
             </p>
           )}
+
+          <SizePicker sizes={product.sizes} currentId={product.id} />
 
           <PriceTag mrp={product.mrp} price={product.price} size="lg" className="mt-6" />
           {product.price < product.mrp && <p className="mt-2 text-sm text-muted-foreground">Price includes all taxes.</p>}

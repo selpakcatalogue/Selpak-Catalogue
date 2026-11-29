@@ -14,15 +14,17 @@ export default async function EditProductPage({ params, searchParams }: PageProp
   const productId = Number(id);
   if (!Number.isInteger(productId)) notFound();
 
-  const [{ data: product }, { data: categories }, { data: brands }, { data: pendingRequest }] = await Promise.all([
+  const [{ data: product }, { data: categories }, { data: brands }, { data: pendingRequest }, { data: mains }, { count: otherSizes }] = await Promise.all([
     supabase
       .from("products")
-      .select("id, name, slug, category_id, size_label, description, sku, barcode, mrp, price, stock, badge, is_featured, is_active, deleted_at, brands(name), product_images(id, path, sort_order)")
+      .select("id, name, slug, category_id, size_label, description, sku, barcode, mrp, price, stock, badge, is_featured, is_active, deleted_at, variant_of, brands(name), product_images(id, path, sort_order)")
       .eq("id", productId)
       .maybeSingle(),
     supabase.from("categories").select("id, name, parent_id").is("deleted_at", null).order("sort_order").order("name"),
     supabase.from("brands").select("name").order("name"),
     supabase.from("deletion_requests").select("requested_at").eq("entity_type", "product").eq("entity_id", productId).eq("status", "pending").maybeSingle(),
+    supabase.from("products").select("id, name, size_label").is("variant_of", null).is("deleted_at", null).order("name").order("price"),
+    supabase.from("products").select("id", { count: "exact", head: true }).eq("variant_of", productId).is("deleted_at", null),
   ]);
   if (!product) notFound();
 
@@ -57,6 +59,11 @@ export default async function EditProductPage({ params, searchParams }: PageProp
           Product added. It is live on the store.
         </p>
       )}
+      {query.photos === "failed" && (
+        <p role="alert" className="rounded-md bg-warning-soft p-3 text-sm font-medium text-warning">
+          The product is saved, but a photo could not be uploaded. Add it again under Photos and save.
+        </p>
+      )}
       {query.error === "delete" && (
         <p role="alert" className="rounded-md bg-destructive-soft p-3 text-sm font-medium text-destructive">
           Could not delete the product. Try again.
@@ -68,8 +75,11 @@ export default async function EditProductPage({ params, searchParams }: PageProp
         pendingSince={pendingRequest ? formatDateTime(pendingRequest.requested_at) : null}
         categories={categoryOptions(categories ?? []).map(({ id, label }) => ({ id, name: label }))}
         brands={(brands ?? []).map((brand) => brand.name)}
+        mainProducts={(mains ?? []).map((p) => ({ id: p.id, label: [p.name, p.size_label].filter(Boolean).join(", ") }))}
+        otherSizes={otherSizes ?? 0}
         product={{
           id: product.id,
+          variant_of: product.variant_of,
           name: product.name,
           category_id: product.category_id,
           brand: product.brands?.name ?? "",

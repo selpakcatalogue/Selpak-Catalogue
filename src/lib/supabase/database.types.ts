@@ -288,6 +288,57 @@ export type Database = {
         }
         Relationships: []
       }
+      coupons: {
+        Row: {
+          code: string
+          created_at: string
+          description: string | null
+          ends_at: string | null
+          id: number
+          is_active: boolean
+          kind: Database["public"]["Enums"]["coupon_kind"]
+          max_discount: number | null
+          min_order: number
+          per_customer_limit: number
+          starts_at: string | null
+          updated_at: string
+          usage_limit: number | null
+          value: number
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          description?: string | null
+          ends_at?: string | null
+          id?: never
+          is_active?: boolean
+          kind: Database["public"]["Enums"]["coupon_kind"]
+          max_discount?: number | null
+          min_order?: number
+          per_customer_limit?: number
+          starts_at?: string | null
+          updated_at?: string
+          usage_limit?: number | null
+          value: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string | null
+          ends_at?: string | null
+          id?: never
+          is_active?: boolean
+          kind?: Database["public"]["Enums"]["coupon_kind"]
+          max_discount?: number | null
+          min_order?: number
+          per_customer_limit?: number
+          starts_at?: string | null
+          updated_at?: string
+          usage_limit?: number | null
+          value?: number
+        }
+        Relationships: []
+      }
       deletion_requests: {
         Row: {
           decided_at: string | null
@@ -424,6 +475,10 @@ export type Database = {
       }
       orders: {
         Row: {
+          client_token: string | null
+          coupon_code: string | null
+          coupon_id: number | null
+          discount: number
           courier: string | null
           created_at: string
           deleted_at: string | null
@@ -450,6 +505,10 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          client_token?: string | null
+          coupon_code?: string | null
+          coupon_id?: number | null
+          discount?: number
           courier?: string | null
           created_at?: string
           deleted_at?: string | null
@@ -476,6 +535,10 @@ export type Database = {
           user_id: string
         }
         Update: {
+          client_token?: string | null
+          coupon_code?: string | null
+          coupon_id?: number | null
+          discount?: number
           courier?: string | null
           created_at?: string
           deleted_at?: string | null
@@ -501,7 +564,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "orders_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "coupons"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       payments: {
         Row: {
@@ -597,6 +668,7 @@ export type Database = {
           slug: string
           stock: number
           updated_at: string
+          variant_of: number | null
         }
         Insert: {
           badge?: string | null
@@ -618,6 +690,7 @@ export type Database = {
           slug: string
           stock?: number
           updated_at?: string
+          variant_of?: number | null
         }
         Update: {
           badge?: string | null
@@ -639,8 +712,16 @@ export type Database = {
           slug?: string
           stock?: number
           updated_at?: string
+          variant_of?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "products_variant_of_fkey"
+            columns: ["variant_of"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "products_brand_id_fkey"
             columns: ["brand_id"]
@@ -796,6 +877,27 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      check_coupon: {
+        Args: { p_code: string; p_subtotal: number }
+        Returns: {
+          code: string
+          coupon_id: number
+          description: string
+          discount: number
+        }[]
+      }
+      create_order: {
+        Args: {
+          p_address_id: number
+          p_client_token?: string
+          p_coupon_code?: string
+          p_note?: string
+          p_payment_method: Database["public"]["Enums"]["payment_method"]
+          p_product_id?: number
+          p_quantity?: number
+        }
+        Returns: number
+      }
       decide_deletion: {
         Args: { p_approve: boolean; p_note?: string; p_request_id: number }
         Returns: undefined
@@ -869,6 +971,7 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "staff"
+      coupon_kind: "percent" | "flat"
       deletion_entity: "product" | "category"
       order_status:
         | "pending"
@@ -1008,6 +1111,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "staff"],
+      coupon_kind: ["percent", "flat"],
       deletion_entity: ["product", "category"],
       order_status: [
         "pending",

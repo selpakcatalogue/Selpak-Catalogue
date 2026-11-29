@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, ClipboardCheck, FolderTree, History, LayoutDashboard, LayoutList, Mail, Receipt, Settings, Trash2, Users } from "lucide-react";
+import { Boxes, ClipboardCheck, TicketPercent, FolderTree, History, LayoutDashboard, LayoutList, Mail, Receipt, Settings, Trash2, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
@@ -13,6 +13,7 @@ const ITEMS = [
   { href: "/admin/collections", label: "Home page shelves", icon: LayoutList, adminOnly: false },
   { href: "/admin/customers", label: "Customers", icon: Users, adminOnly: false },
   { href: "/admin/messages", label: "Messages", icon: Mail, adminOnly: false },
+  { href: "/admin/coupons", label: "Coupons", icon: TicketPercent, adminOnly: true },
   { href: "/admin/approvals", label: "Deletion requests", icon: ClipboardCheck, adminOnly: true },
   { href: "/admin/recycle-bin", label: "Recycle bin", icon: Trash2, adminOnly: true },
   { href: "/admin/activity", label: "Activity log", icon: History, adminOnly: true },

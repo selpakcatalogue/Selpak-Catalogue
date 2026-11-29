@@ -8,9 +8,10 @@ export const metadata: Metadata = { title: "Add a product" };
 
 export default async function NewProductPage() {
   const { supabase } = await requireStaffPage();
-  const [{ data: categories }, { data: brands }] = await Promise.all([
+  const [{ data: categories }, { data: brands }, { data: mains }] = await Promise.all([
     supabase.from("categories").select("id, name, parent_id").is("deleted_at", null).order("sort_order").order("name"),
     supabase.from("brands").select("name").order("name"),
+    supabase.from("products").select("id, name, size_label").is("variant_of", null).is("deleted_at", null).order("name").order("price"),
   ]);
 
   if ((categories ?? []).length === 0) {
@@ -31,7 +32,8 @@ export default async function NewProductPage() {
       <ProductForm
         categories={categoryOptions(categories ?? []).map(({ id, label }) => ({ id, name: label }))}
         brands={(brands ?? []).map((brand) => brand.name)}
-        product={{ name: "", category_id: null, brand: "", size_label: "", description: "", sku: "", barcode: "", mrp: null, price: null, stock: 0, badge: "", is_featured: false, is_active: true, images: [] }}
+        mainProducts={(mains ?? []).map((p) => ({ id: p.id, label: [p.name, p.size_label].filter(Boolean).join(", ") }))}
+        product={{ variant_of: null, name: "", category_id: null, brand: "", size_label: "", description: "", sku: "", barcode: "", mrp: null, price: null, stock: 0, badge: "", is_featured: false, is_active: true, images: [] }}
       />
     </div>
   );

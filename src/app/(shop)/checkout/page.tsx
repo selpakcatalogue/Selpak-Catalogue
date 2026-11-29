@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Image from "next/image";
@@ -23,6 +24,10 @@ async function CheckoutContent({ searchParams }: { searchParams: Promise<Record<
   const buyQty = Math.min(50, Math.max(1, Math.floor(Number(Array.isArray(query.qty) ? query.qty[0] : query.qty) || 1)));
   const isBuyNow = Number.isInteger(buyId) && buyId > 0;
   const here = isBuyNow ? `/checkout?buy=${buyId}&qty=${buyQty}` : "/checkout";
+  const couponInput = String(Array.isArray(query.coupon) ? query.coupon[0] : (query.coupon ?? ""))
+    .trim()
+    .toUpperCase()
+    .slice(0, 20);
 
   const userId = await getUserId();
   if (!userId) redirect(`/login?next=${encodeURIComponent(here)}`);
@@ -61,9 +66,20 @@ async function CheckoutContent({ searchParams }: { searchParams: Promise<Record<
 
   const subtotal = lines.reduce((sum, { product, quantity }) => sum + product.price * quantity, 0);
   const mrpTotal = lines.reduce((sum, { product, quantity }) => sum + product.mrp * quantity, 0);
-  const shipping = shippingFor(subtotal, settings.shipping_fee, settings.free_shipping_min);
-  const total = subtotal + shipping;
+
+  // The coupon is checked by the database (the same check runs again when the order is placed).
+  let coupon: { code: string; description: string | null; discount: number } | null = null;
+  let couponError: string | null = null;
+  if (couponInput) {
+    const { data, error } = await supabase.rpc("check_coupon", { p_code: couponInput, p_subtotal: subtotal });
+    if (error) couponError = error.code === "P0001" ? error.message : "Could not check the coupon. Try again.";
+    else if (data?.[0]) coupon = { code: data[0].code, description: data[0].description, discount: Number(data[0].discount) };
+  }
+  const couponDiscount = coupon?.discount ?? 0;
+  const shipping = shippingFor(subtotal - couponDiscount, settings.shipping_fee, settings.free_shipping_min);
+  const total = subtotal - couponDiscount + shipping;
   const saved = mrpTotal - subtotal;
+  const withoutCoupon = isBuyNow ? here : "/checkout";
 
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_22rem]">
@@ -74,6 +90,9 @@ async function CheckoutContent({ searchParams }: { searchParams: Promise<Record<
         onlineEnabled={settings.online_payment_enabled}
         testMode={settings.payment_test_mode}
         buyNow={isBuyNow ? { productId: buyId, quantity: buyQty } : undefined}
+        couponCode={coupon?.code}
+        // One token per checkout page: if the order is sent twice, only one is placed.
+        clientToken={randomUUID()}
       />
 
       <aside className="h-fit panel p-6 lg:sticky lg:top-36" aria-labelledby="checkout-summary">
@@ -102,6 +121,55 @@ async function CheckoutContent({ searchParams }: { searchParams: Promise<Record<
             );
           })}
         </ul>
+        <div className="mt-5 border-t pt-4">
+          {coupon ? (
+            <div className="flex items-start justify-between gap-3 rounded-md bg-success-soft p-3 text-sm" role="status">
+              <span>
+                <span className="block font-semibold text-success">
+                  {coupon.code} applied: you save {formatPrice(coupon.discount)}
+                </span>
+                {coupon.description && <span className="text-muted-foreground">{coupon.description}</span>}
+              </span>
+              <Link href={withoutCoupon} className="shrink-0 font-semibold text-primary hover:underline">
+                Remove
+              </Link>
+            </div>
+          ) : (
+            <form action="/checkout" className="space-y-1.5">
+              {isBuyNow && (
+                <>
+                  <input type="hidden" name="buy" value={buyId} />
+                  <input type="hidden" name="qty" value={buyQty} />
+                </>
+              )}
+              <label htmlFor="coupon-code" className="block text-sm font-semibold">
+                Coupon code
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="coupon-code"
+                  name="coupon"
+                  defaultValue={couponInput}
+                  maxLength={20}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  aria-invalid={couponError ? true : undefined}
+                  aria-describedby={couponError ? "coupon-error" : undefined}
+                  className="h-10 min-w-0 flex-1 rounded-md border border-input bg-card px-3 text-sm uppercase aria-invalid:border-destructive"
+                />
+                <button type="submit" className="h-10 shrink-0 rounded-full border border-primary px-4 text-sm font-semibold text-primary hover:bg-accent">
+                  Apply
+                </button>
+              </div>
+              {couponError && (
+                <p id="coupon-error" role="alert" className="text-sm text-destructive">
+                  {couponError}
+                </p>
+              )}
+            </form>
+          )}
+        </div>
+
         <dl className="tabular mt-5 space-y-2 border-t pt-4 text-sm">
           <div className="flex justify-between">
             <dt>Price ({lines.reduce((n, l) => n + l.quantity, 0)} items)</dt>
@@ -109,8 +177,14 @@ async function CheckoutContent({ searchParams }: { searchParams: Promise<Record<
           </div>
           {saved > 0 && (
             <div className="flex justify-between text-success">
-              <dt>Discount</dt>
+              <dt>Discount on MRP</dt>
               <dd>-{formatPrice(saved)}</dd>
+            </div>
+          )}
+          {coupon && (
+            <div className="flex justify-between text-success">
+              <dt>Coupon ({coupon.code})</dt>
+              <dd>-{formatPrice(coupon.discount)}</dd>
             </div>
           )}
           <div className="flex justify-between">
@@ -122,7 +196,8 @@ async function CheckoutContent({ searchParams }: { searchParams: Promise<Record<
             <dd>{formatPrice(total)}</dd>
           </div>
         </dl>
-        {saved > 0 && <p className="mt-3 text-sm font-semibold text-success">You save {formatPrice(saved)} on this order</p>}
+        <p className="mt-2 text-xs text-muted-foreground">Prices include all taxes.</p>
+        {saved + couponDiscount > 0 && <p className="mt-3 text-sm font-semibold text-success">You save {formatPrice(saved + couponDiscount)} on this order</p>}
       </aside>
     </div>
   );

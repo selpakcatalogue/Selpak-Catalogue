@@ -29,17 +29,22 @@ export async function placeOrder(_prev: FormState, formData: FormData): Promise<
     return { ok: false, message: "Choose a quantity between 1 and 50." };
   }
 
+  const coupon = String(formData.get("coupon_code") ?? "").trim().toUpperCase().slice(0, 20);
+  const token = String(formData.get("client_token") ?? "");
+  const clientToken = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token) ? token : undefined;
+
   const supabase = await createClient();
-  // The database works out prices, delivery charge and stock. Nothing from the browser is trusted.
-  const { data: orderId, error } = isBuyNow
-    ? await supabase.rpc("place_buy_now_order", {
-        p_address_id: addressId,
-        p_payment_method: method,
-        p_product_id: buyProduct,
-        p_quantity: buyQuantity,
-        p_note: note,
-      })
-    : await supabase.rpc("place_order", { p_address_id: addressId, p_payment_method: method, p_note: note });
+  // The database works out prices, coupon, delivery charge and stock. Nothing from the browser is trusted.
+  // The same client token always returns the same order, so a double press cannot place two.
+  const { data: orderId, error } = await supabase.rpc("create_order", {
+    p_address_id: addressId,
+    p_payment_method: method,
+    p_note: note,
+    p_product_id: isBuyNow ? buyProduct : undefined,
+    p_quantity: isBuyNow ? buyQuantity : undefined,
+    p_coupon_code: coupon || undefined,
+    p_client_token: clientToken,
+  });
   if (error || !orderId) {
     return { ok: false, message: error ? customerMessage(error, "Could not place the order. Try again.") : "Could not place the order. Try again." };
   }

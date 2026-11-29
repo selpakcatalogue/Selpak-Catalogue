@@ -7,6 +7,7 @@ import { ConfirmSubmit } from "@/components/admin/ui";
 import { trashOrder } from "@/lib/actions/admin";
 import { requireStaffPage } from "@/lib/admin";
 import { formatDateTime, formatPrice, imageUrl } from "@/lib/format";
+import { OrderBill } from "@/components/shop/order-bill";
 import { ORDER_STATUS_LABEL, paymentLabel, statusTone } from "@/lib/orders";
 
 export const metadata: Metadata = { title: "Order" };
@@ -20,7 +21,7 @@ export default async function AdminOrder({ params, searchParams }: PageProps<"/a
   const { data: order } = await supabase
     .from("orders")
     .select(
-      "id, order_number, user_id, status, payment_method, payment_status, subtotal, shipping_fee, total, ship_name, ship_phone, ship_line1, ship_line2, ship_city, ship_state, ship_pincode, courier, tracking_number, tracking_url, note, created_at, deleted_at, order_items(id, product_id, product_name, size_label, image_path, unit_price, quantity, line_total), order_events(id, status, note, created_at)",
+      "id, order_number, user_id, status, payment_method, payment_status, subtotal, discount, coupon_code, shipping_fee, total, ship_name, ship_phone, ship_line1, ship_line2, ship_city, ship_state, ship_pincode, courier, tracking_number, tracking_url, note, created_at, deleted_at, order_items(id, product_id, product_name, size_label, image_path, mrp, unit_price, quantity, line_total), order_events(id, status, note, created_at)",
     )
     .eq("id", orderId)
     .maybeSingle();
@@ -73,20 +74,7 @@ export default async function AdminOrder({ params, searchParams }: PageProps<"/a
                 </li>
               ))}
             </ul>
-            <dl className="tabular mt-3 space-y-1.5 border-t pt-3 text-sm">
-              <div className="flex justify-between">
-                <dt>Items</dt>
-                <dd>{formatPrice(Number(order.subtotal))}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt>Delivery</dt>
-                <dd>{Number(order.shipping_fee) === 0 ? "Free" : formatPrice(Number(order.shipping_fee))}</dd>
-              </div>
-              <div className="flex justify-between text-base font-bold">
-                <dt>Total</dt>
-                <dd>{formatPrice(Number(order.total))}</dd>
-              </div>
-            </dl>
+            <OrderBill order={order} items={order.order_items} className="mt-3 border-t pt-3" />
             <p className="mt-2 text-sm font-medium">{paymentLabel(order.payment_method, order.payment_status)}</p>
           </section>
 
