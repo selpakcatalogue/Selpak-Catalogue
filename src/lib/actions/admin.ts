@@ -7,6 +7,7 @@ import { getStaff, NOT_ALLOWED } from "@/lib/admin";
 import { CATALOG_TAG } from "@/lib/catalog";
 import { PRODUCT_IMAGES_BUCKET } from "@/lib/env";
 import { slugify } from "@/lib/format";
+import { createPublicClient } from "@/lib/supabase/public";
 import type { createClient } from "@/lib/supabase/server";
 import {
   categorySchema,
@@ -319,28 +320,79 @@ export async function adminSetTracking(_prev: FormState, formData: FormData): Pr
   return { ok: true, message: "Courier details saved." };
 }
 
-/**
- * Removes one cancelled order for good. Admins only, and the database refuses anything that is
- * not cancelled, so a real sale can never be wiped out from here.
- */
-export async function deleteOrder(formData: FormData): Promise<void> {
+// ---------- deleted orders (the bin) ----------
+// "Delete" never destroys an order straight away. It moves a cancelled order into the bin,
+// from where an admin can put it back. Emptying the bin is the only real deletion, and it
+// needs the admin's password again. All of this is for admins only; the database enforces it too.
+
+/** Moves one cancelled order into the bin. */
+export async function trashOrder(formData: FormData): Promise<void> {
   const { supabase, role } = await getStaff();
   const id = Number(formData.get("order_id"));
   if (role !== "admin" || !Number.isInteger(id)) redirect("/admin/orders");
-  const { data, error } = await supabase.from("orders").delete().eq("id", id).eq("status", "cancelled").select("id");
-  if (error || (data ?? []).length === 0) redirect(`/admin/orders/${id}?error=delete`);
-  redirect("/admin/orders?status=cancelled&deleted=1");
+  const { data: moved, error } = await supabase.rpc("trash_orders", { p_order_id: id });
+  if (error || !moved) redirect(`/admin/orders/${id}?error=delete`);
+  redirect("/admin/orders/deleted?moved=1");
 }
 
-/** Removes every cancelled order in one go, for clearing out test orders. Admins only. */
-export async function deleteCancelledOrders(): Promise<FormState> {
+/** Moves every cancelled order into the bin. */
+export async function trashCancelledOrders(): Promise<FormState> {
   const { supabase, role } = await getStaff();
   if (role !== "admin") return NOT_ALLOWED;
-  const { data, error } = await supabase.from("orders").delete().eq("status", "cancelled").select("id");
-  if (error) return { ok: false, message: "Could not delete the cancelled orders. Try again." };
+  const { data: moved, error } = await supabase.rpc("trash_orders", {});
+  if (error) return { ok: false, message: "Could not move the orders. Try again." };
+  refresh();
+  const count = moved ?? 0;
+  return {
+    ok: true,
+    message: count === 0 ? "There were no cancelled orders to move." : `Moved ${count} ${count === 1 ? "order" : "orders"} to Deleted orders. You can put them back from there.`,
+  };
+}
+
+/** Takes an order back out of the bin. */
+export async function restoreOrder(formData: FormData): Promise<void> {
+  const { supabase, role } = await getStaff();
+  const id = Number(formData.get("order_id"));
+  if (role !== "admin" || !Number.isInteger(id)) return;
+  await supabase.rpc("restore_order", { p_order_id: id });
+  refresh();
+}
+
+/**
+ * Removes orders in the bin for good: one order when order_id is given, otherwise the whole bin.
+ * The admin has to type their password again, so an unlocked computer or a stray click is not enough.
+ */
+export async function purgeDeletedOrders(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, role } = await getStaff();
+  if (role !== "admin") return NOT_ALLOWED;
+
+  const password = String(formData.get("password") ?? "");
+  if (!password) return { ok: false, errors: { password: "Enter your password to delete for good." } };
+
+  const { data: claims } = await supabase.auth.getClaims();
+  const email = typeof claims?.claims?.email === "string" ? claims.claims.email : null;
+  if (!email) return { ok: false, message: "Your session ended. Sign in again." };
+
+  // Check the password with a separate, throw-away sign-in so the current session is not touched.
+  const checker = createPublicClient();
+  const { error: wrong } = await checker.auth.signInWithPassword({ email, password });
+  if (wrong) {
+    const tooMany = wrong.message.toLowerCase().includes("rate") || wrong.status === 429;
+    return { ok: false, errors: { password: tooMany ? "Too many tries. Wait a minute and try again." : "That password is not correct." } };
+  }
+  await checker.auth.signOut({ scope: "local" });
+
+  const rawId = formData.get("order_id");
+  const id = rawId === null || rawId === "" ? null : Number(rawId);
+  if (id !== null && !Number.isInteger(id)) return { ok: false, message: "Order not found." };
+
+  let request = supabase.from("orders").delete().not("deleted_at", "is", null);
+  if (id !== null) request = request.eq("id", id);
+  const { data, error } = await request.select("id");
+  if (error) return { ok: false, message: "Could not delete. Try again." };
   refresh();
   const count = data?.length ?? 0;
-  return { ok: true, message: count === 0 ? "There were no cancelled orders to delete." : `Deleted ${count} cancelled ${count === 1 ? "order" : "orders"}.` };
+  return { ok: true, message: count === 0 ? "Nothing was deleted." : `Deleted ${count} ${count === 1 ? "order" : "orders"} for good.` };
 }
 
 // ---------- messages from the Contact page ----------

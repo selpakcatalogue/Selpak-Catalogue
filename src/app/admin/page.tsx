@@ -14,7 +14,8 @@ export default async function AdminDashboard() {
     supabase.from("orders").select("total").neq("status", "cancelled").gte("created_at", since),
     supabase.from("products").select("id", { count: "exact", head: true }).eq("is_active", true),
     supabase.from("products").select("id, name, size_label, stock").eq("is_active", true).lte("stock", LOW_STOCK).order("stock").limit(8),
-    supabase.from("orders").select("id, order_number, status, total, ship_name, created_at").order("created_at", { ascending: false }).limit(6),
+    // Orders in the bin (Deleted orders) are left out of the dashboard.
+    supabase.from("orders").select("id, order_number, status, total, ship_name, created_at").is("deleted_at", null).order("created_at", { ascending: false }).limit(6),
   ]);
 
   const sales = (recentSales.data ?? []).reduce((sum, order) => sum + Number(order.total), 0);

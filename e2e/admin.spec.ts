@@ -162,15 +162,41 @@ test.describe.serial("admin panel", () => {
     await shopper.getByRole("button", { name: "Cancel order" }).click();
     await shopper.getByRole("button", { name: "Yes, cancel order" }).click();
     await expect(shopper.getByText("Cancelled", { exact: true }).first()).toBeVisible();
-    await shopper.context().close();
 
-    // Once it is cancelled, the admin can remove it
+    // Once it is cancelled, "delete" moves it to Deleted orders (the bin). Nothing is destroyed yet.
     await page.goto(`/admin/orders/${orderId}`);
     await expect(page.getByText(/can no longer be changed/)).toBeVisible();
     await page.getByRole("button", { name: "Delete order" }).click();
     await page.getByRole("button", { name: "Yes, delete it" }).click();
-    await page.waitForURL(/\/admin\/orders\?status=cancelled&deleted=1/);
-    await expect(page.getByText("Order deleted.")).toBeVisible();
+    await page.waitForURL(/\/admin\/orders\/deleted\?moved=1/);
+    const inBin = () => visible(page.locator("li", { has: page.locator(`a[href="/admin/orders/${orderId}"]`) }));
+    await expect(inBin()).toBeVisible();
+
+    // The customer no longer sees an order that is in the bin
+    await shopper.goto(`/account/orders/${orderId}`);
+    await expect(shopper.getByRole("heading", { name: "This page is not on our shelves" })).toBeVisible();
+
+    // Put it back: it leaves the bin and the customer sees it again
+    await inBin().getByRole("button", { name: /^Put back/ }).click();
+    await expect(inBin()).toHaveCount(0);
+    await shopper.goto(`/account/orders/${orderId}`);
+    await expect(shopper.getByText("Cancelled", { exact: true }).first()).toBeVisible();
+    await shopper.context().close();
+
+    // Delete it again, then for good: the wrong password is refused, the right one works
+    await page.goto(`/admin/orders/${orderId}`);
+    await page.getByRole("button", { name: "Delete order" }).click();
+    await page.getByRole("button", { name: "Yes, delete it" }).click();
+    await page.waitForURL(/\/admin\/orders\/deleted\?moved=1/);
+    await inBin().getByRole("button", { name: "Delete for good" }).click();
+    await inBin().getByLabel("Type your admin password to confirm").fill("definitely-not-the-password");
+    await inBin().getByRole("button", { name: "Delete for good" }).click();
+    await expect(inBin().getByText("That password is not correct.")).toBeVisible();
+    await expect(inBin()).toBeVisible();
+
+    await inBin().getByLabel("Type your admin password to confirm").fill(ADMIN.password);
+    await inBin().getByRole("button", { name: "Delete for good" }).click();
+    await expect(inBin()).toHaveCount(0);
     await page.goto(`/admin/orders/${orderId}`);
     await expect(page.getByRole("heading", { name: "This page is not on our shelves" })).toBeVisible();
   });

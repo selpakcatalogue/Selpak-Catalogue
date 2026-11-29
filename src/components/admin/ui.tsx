@@ -87,8 +87,20 @@ export function FormMessage({ state }: { state: FormState }) {
   );
 }
 
-/** A delete button that asks once more before it submits its form. */
-export function ConfirmSubmit({ label, question, confirmLabel, className }: { label: string; question: string; confirmLabel: string; className?: string }) {
+/** A button for a risky action that asks once more before it submits its form. */
+export function ConfirmSubmit({
+  label,
+  question,
+  confirmLabel,
+  pendingLabel = "Deleting",
+  className,
+}: {
+  label: string;
+  question: string;
+  confirmLabel: string;
+  pendingLabel?: string;
+  className?: string;
+}) {
   const [asking, setAsking] = useState(false);
   const { pending } = useFormStatus();
   if (!asking) {
@@ -102,7 +114,7 @@ export function ConfirmSubmit({ label, question, confirmLabel, className }: { la
     <span className="inline-flex flex-wrap items-center gap-3 rounded-md bg-destructive-soft px-3 py-2 text-sm">
       <span>{question}</span>
       <button type="submit" disabled={pending} className="font-semibold text-destructive underline">
-        {pending ? "Deleting" : confirmLabel}
+        {pending ? pendingLabel : confirmLabel}
       </button>
       <button type="button" onClick={() => setAsking(false)} className="font-semibold">
         Keep

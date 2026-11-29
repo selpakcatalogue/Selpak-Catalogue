@@ -10,7 +10,7 @@ export default async function AdminCustomers() {
 
   const [{ data: profiles, error }, { data: orders }, { data: roles }] = await Promise.all([
     supabase.from("profiles").select("id, email, full_name, phone, created_at").order("created_at", { ascending: false }).limit(200),
-    supabase.from("orders").select("user_id, total, status").limit(2000),
+    supabase.from("orders").select("user_id, total, status").is("deleted_at", null).limit(2000),
     supabase.from("user_roles").select("user_id, role"),
   ]);
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OrderStatusForm, TrackingForm } from "@/components/admin/order-actions";
 import { ConfirmSubmit } from "@/components/admin/ui";
-import { deleteOrder } from "@/lib/actions/admin";
+import { trashOrder } from "@/lib/actions/admin";
 import { requireStaffPage } from "@/lib/admin";
 import { formatDateTime, formatPrice, imageUrl } from "@/lib/format";
 import { ORDER_STATUS_LABEL, paymentLabel, statusTone } from "@/lib/orders";
@@ -20,7 +20,7 @@ export default async function AdminOrder({ params, searchParams }: PageProps<"/a
   const { data: order } = await supabase
     .from("orders")
     .select(
-      "id, order_number, user_id, status, payment_method, payment_status, subtotal, shipping_fee, total, ship_name, ship_phone, ship_line1, ship_line2, ship_city, ship_state, ship_pincode, courier, tracking_number, tracking_url, note, created_at, order_items(id, product_id, product_name, size_label, image_path, unit_price, quantity, line_total), order_events(id, status, note, created_at)",
+      "id, order_number, user_id, status, payment_method, payment_status, subtotal, shipping_fee, total, ship_name, ship_phone, ship_line1, ship_line2, ship_city, ship_state, ship_pincode, courier, tracking_number, tracking_url, note, created_at, deleted_at, order_items(id, product_id, product_name, size_label, image_path, unit_price, quantity, line_total), order_events(id, status, note, created_at)",
     )
     .eq("id", orderId)
     .maybeSingle();
@@ -31,6 +31,16 @@ export default async function AdminOrder({ params, searchParams }: PageProps<"/a
 
   return (
     <div className="space-y-6">
+      {order.deleted_at && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning-soft p-4 text-sm text-warning">
+          <span>This order is in Deleted orders (deleted {formatDateTime(order.deleted_at)}). The customer no longer sees it.</span>
+          {role === "admin" && (
+            <Link href="/admin/orders/deleted" className="font-semibold underline">
+              Open Deleted orders
+            </Link>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link href="/admin/orders" className="text-sm font-semibold text-primary hover:underline">
@@ -148,20 +158,22 @@ export default async function AdminOrder({ params, searchParams }: PageProps<"/a
             </h2>
             <TrackingForm orderId={order.id} courier={order.courier ?? ""} trackingNumber={order.tracking_number ?? ""} trackingUrl={order.tracking_url ?? ""} />
           </section>
-          {role === "admin" && order.status === "cancelled" && (
+          {role === "admin" && order.status === "cancelled" && !order.deleted_at && (
             <section className="panel p-5" aria-labelledby="order-delete">
               <h2 id="order-delete" className="mb-2 text-lg font-bold">
                 Delete this order
               </h2>
-              <p className="mb-3 text-sm text-muted-foreground">Only cancelled orders can be deleted. Use this for test orders; keep real ones for your records.</p>
+              <p className="mb-3 text-sm text-muted-foreground">
+                Only cancelled orders can be deleted. The order moves to Deleted orders, where you can put it back or delete it for good.
+              </p>
               {query.error === "delete" && (
                 <p role="alert" className="mb-3 rounded-md bg-destructive-soft p-3 text-sm font-medium text-destructive">
                   Could not delete the order. Try again.
                 </p>
               )}
-              <form action={deleteOrder}>
+              <form action={trashOrder}>
                 <input type="hidden" name="order_id" value={order.id} />
-                <ConfirmSubmit label="Delete order" question="Delete this order for good?" confirmLabel="Yes, delete it" />
+                <ConfirmSubmit label="Delete order" question="Move this order to Deleted orders?" confirmLabel="Yes, delete it" pendingLabel="Moving" />
               </form>
             </section>
           )}

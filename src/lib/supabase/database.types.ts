@@ -331,6 +331,8 @@ export type Database = {
         Row: {
           courier: string | null
           created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
           id: number
           note: string | null
           order_number: string | null
@@ -355,6 +357,8 @@ export type Database = {
         Insert: {
           courier?: string | null
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           id?: never
           note?: string | null
           order_number?: string | null
@@ -379,6 +383,8 @@ export type Database = {
         Update: {
           courier?: string | null
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           id?: never
           note?: string | null
           order_number?: string | null
@@ -696,6 +702,7 @@ export type Database = {
         }
         Returns: number
       }
+      restore_order: { Args: { p_order_id: number }; Returns: number }
       set_order_status: {
         Args: {
           p_note?: string
@@ -713,6 +720,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      trash_orders: { Args: { p_order_id?: number }; Returns: number }
     }
     Enums: {
       app_role: "admin" | "staff"

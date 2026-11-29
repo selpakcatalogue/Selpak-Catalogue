@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DeleteCancelledOrders } from "@/components/admin/delete-cancelled-orders";
+import { MoveCancelledToBin } from "@/components/admin/bin-forms";
 import { requireStaffPage } from "@/lib/admin";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { ORDER_STATUS_LABEL, paymentLabel, statusTone } from "@/lib/orders";
@@ -24,6 +24,7 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
   let request = supabase
     .from("orders")
     .select("id, order_number, status, payment_method, payment_status, total, ship_name, ship_city, created_at, order_items(quantity)")
+    .is("deleted_at", null) // orders in the bin have their own page
     .order("created_at", { ascending: false })
     .limit(100);
   if (active.statuses) request = request.in("status", active.statuses);
@@ -44,14 +45,14 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
             {filter.label}
           </Link>
         ))}
+        {role === "admin" && (
+          <Link href="/admin/orders/deleted" className="ml-auto rounded-full bg-card px-4 py-1.5 text-sm font-semibold text-muted-foreground hover:bg-accent">
+            Deleted orders
+          </Link>
+        )}
       </nav>
 
-      {query.deleted === "1" && (
-        <p role="status" className="rounded-md bg-success-soft p-3 text-sm font-medium text-success">
-          Order deleted.
-        </p>
-      )}
-      {role === "admin" && active.value === "cancelled" && (orders ?? []).length > 0 && <DeleteCancelledOrders count={(orders ?? []).length} />}
+      {role === "admin" && active.value === "cancelled" && (orders ?? []).length > 0 && <MoveCancelledToBin count={(orders ?? []).length} />}
 
       {error ? (
         <p role="alert" className="rounded-md bg-destructive-soft p-3 text-sm font-medium text-destructive">
