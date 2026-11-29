@@ -131,15 +131,10 @@ export default async function HomePage() {
             {bandProducts.length > 0 && (
               <div className="flex items-end justify-end gap-3" aria-hidden>
                 {bandProducts.map((product) => (
-                  <Image
-                    key={product.id}
-                    src={imageUrl(product.image?.path)}
-                    alt=""
-                    width={180}
-                    height={150}
-                    sizes="150px"
-                    className="h-[110px] w-auto min-w-0 max-w-[32%] object-contain sm:h-[150px]"
-                  />
+                  // A fixed box per photo: every photo fits whatever its shape.
+                  <span key={product.id} className="relative h-[110px] w-[30%] max-w-40 sm:h-[150px]">
+                    <Image src={imageUrl(product.image?.path)} alt="" fill sizes="160px" className="object-contain" />
+                  </span>
                 ))}
               </div>
             )}

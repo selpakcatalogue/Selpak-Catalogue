@@ -1,0 +1,12 @@
+# Never upload local secrets or test logins to Vercel.
+.env.local
+.env*.local
+.test-accounts.local
+
+# Not needed to build or run the site.
+e2e
+test-results
+playwright-report
+playwright.config.ts
+.playwright-mcp
+docs

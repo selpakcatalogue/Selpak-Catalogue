@@ -9,5 +9,11 @@ if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
   );
 }
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+/**
+ * The site's public address, used for links in the sitemap and for search engines.
+ * Set NEXT_PUBLIC_SITE_URL once the store has its own domain. Until then, on Vercel the
+ * project's production address is used automatically.
+ */
+const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? (vercelHost ? `https://${vercelHost}` : "http://localhost:3000")).replace(/\/$/, "");
 export const PRODUCT_IMAGES_BUCKET = "product-images";

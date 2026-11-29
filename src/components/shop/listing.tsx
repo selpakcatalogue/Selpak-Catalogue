@@ -188,7 +188,7 @@ export async function Listing({
             </Link>
           </div>
         ) : (
-          <ProductShelf products={result.items} eagerCount={4} className="lg:grid-cols-3 xl:grid-cols-4" />
+          <ProductShelf products={result.items} eagerCount={8} className="lg:grid-cols-3 xl:grid-cols-4" />
         )}
 
         {pages > 1 && (
