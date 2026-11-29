@@ -29,9 +29,10 @@ Storage) and Playwright. Designed to be hosted on Vercel.
 - Order page with progress, history, courier details and cancel-before-packing
 - Contact page with a message form, and policy pages (shipping, returns, privacy, terms)
 
-**Store owner (admin panel: sign in at `/admin/login`, then `/admin/dashboard`)**
+**Store owner (admin panel on its own address, see [Admin address](#admin-address))**
 
 - Separate admin sign-in page; customer accounts are turned away
+- Works on phones and tablets: a Menu button instead of the sidebar, and tables become cards
 - Dashboard: orders to handle, sales, low stock
 - Products: add, edit, hide, several photos, MRP and selling price, stock, offer label
 - Deleting a product or category: staff can only send a request with a reason (the item is hidden
@@ -85,6 +86,19 @@ sender only delivers to members of the Supabase project.
 
 More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
+## Admin address
+
+The admin panel can live on its own address, so the store never shows that it exists:
+
+| Setting (Vercel → Environment Variables) | What it does |
+| --- | --- |
+| `ADMIN_HOST` | Host of the admin address, e.g. `office-xxxx.vercel.app` (no `https://`). Add the same name under Project → Domains. On this address only the admin panel opens; `/` goes to the dashboard. On every other address, `/admin` answers "page not found". |
+| `NEXT_PUBLIC_SITE_URL` | The store's own address, e.g. `https://my-store.in`. Needed once a second domain is added, so links, the sitemap and "View store" keep pointing at the store. |
+
+Without `ADMIN_HOST` (for example while developing), the admin panel stays at `/admin` on the same address.
+Keep the admin address private; it is not written anywhere in the store, `robots.txt` or the sitemap,
+and the admin pages tell search engines not to list them.
+
 ## Checks
 
 ```bash
@@ -105,6 +119,10 @@ admin_password=<password>
 ```
 
 Tests use Microsoft Edge by default. Set `PW_CHANNEL=chrome` to use Chrome.
+
+Locally the tests run the admin panel on `http://admin.localhost:<port>` (browsers send `*.localhost`
+to your own computer), so the separate admin address is tested too. Against the live site set both
+`E2E_BASE_URL` (the store) and `E2E_ADMIN_URL` (the admin address).
 
 ## Folders
 
