@@ -149,6 +149,15 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           {mode === "login" ? "Create an account" : "Sign in"}
         </Link>
       </p>
+      {mode === "login" && (
+        <p className="text-center text-sm text-muted-foreground">
+          Forgot your password?{" "}
+          <Link href="/contact" className="font-semibold text-primary underline-offset-4 hover:underline">
+            Contact us
+          </Link>{" "}
+          and we will help you get back in.
+        </p>
+      )}
     </form>
   );
 }

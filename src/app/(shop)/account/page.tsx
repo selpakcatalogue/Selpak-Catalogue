@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AddressForm } from "@/components/account/address-form";
+import { PasswordForm } from "@/components/account/password-form";
 import { ProfileForm } from "@/components/account/profile-form";
 import { deleteAddress, makeDefaultAddress } from "@/lib/actions/account";
 import { createClient, getUserId } from "@/lib/supabase/server";
@@ -33,6 +34,13 @@ async function AccountContent() {
           Your profile
         </h1>
         <ProfileForm fullName={profile?.full_name ?? ""} phone={profile?.phone ?? ""} email={profile?.email ?? ""} />
+      </section>
+
+      <section aria-labelledby="password-heading">
+        <h2 id="password-heading" className="mb-5 text-2xl font-bold">
+          Change password
+        </h2>
+        <PasswordForm />
       </section>
 
       <section aria-labelledby="addresses-heading">

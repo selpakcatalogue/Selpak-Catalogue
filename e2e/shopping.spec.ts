@@ -78,6 +78,8 @@ test.describe.serial("shopping", () => {
     await page.getByRole("link", { name: "Go to checkout" }).click();
     await page.waitForURL("**/checkout");
     await ensureAddress(page);
+    // The store owner can switch online payment off (for example until a gateway is connected).
+    test.skip((await page.getByRole("radio", { name: /Pay online/ }).count()) === 0, "Online payment is switched off in the store settings");
     await page.getByRole("radio", { name: /Pay online/ }).check();
     await page.getByRole("button", { name: /Place order for/ }).click();
     await page.waitForURL(/\/checkout\/pay\/\d+/);
