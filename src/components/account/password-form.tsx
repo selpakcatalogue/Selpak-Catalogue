@@ -1,71 +1,74 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
-import { createClient } from "@/lib/supabase/client";
+import { useActionState } from "react";
+import { PasswordInput } from "@/components/auth/password-input";
+import { changePassword } from "@/lib/actions/account";
+import type { FormState } from "@/lib/validation";
 
 const field = "h-11 w-full rounded-md border border-input bg-card px-3 text-base aria-invalid:border-destructive";
 const labelClass = "mb-1 block text-sm font-semibold";
+const initial: FormState = { ok: false };
 
-/** Lets a signed-in person choose a new password. Works for customers, staff and admins alike. */
-export function PasswordForm() {
-  const supabase = useMemo(() => createClient(), []);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="mt-1 text-sm text-destructive">
+      {message}
+    </p>
+  );
+}
 
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const password = String(data.get("new_password") ?? "");
-    const again = String(data.get("confirm_password") ?? "");
-
-    setError(null);
-    if (password.length < 8) return setError("Use a password with at least 8 characters.");
-    if (password !== again) return setError("The two passwords do not match. Type the same password in both boxes.");
-
-    setPending(true);
-    const { error: failure } = await supabase.auth.updateUser({ password });
-    setPending(false);
-    if (failure) {
-      const message = failure.message.toLowerCase();
-      return setError(
-        message.includes("different") || message.includes("same")
-          ? "Choose a password that is different from your current one."
-          : message.includes("weak") || message.includes("password")
-            ? "Choose a stronger password with at least 8 characters."
-            : "Could not change the password. Sign out, sign in again and retry.",
-      );
-    }
-    form.reset();
-    toast.success("Password changed. Use the new password next time you sign in.");
-  }
+/**
+ * Choose a new password. The current one is asked for, except just after opening a
+ * "forgot password" email link (recovery), when the person cannot know it.
+ */
+export function PasswordForm({ recovery = false }: { recovery?: boolean }) {
+  const [state, action, pending] = useActionState(changePassword, initial);
+  const e = state.errors ?? {};
 
   return (
-    <form onSubmit={onSubmit} noValidate className="grid max-w-xl gap-4 sm:grid-cols-2">
+    <form action={action} noValidate className="grid max-w-xl gap-4 sm:grid-cols-2" key={state.ok ? "done" : "editing"}>
+      {!recovery && (
+        <div className="sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
+          <label htmlFor="current-password" className={labelClass}>
+            Current password
+          </label>
+          <PasswordInput id="current-password" name="current_password" autoComplete="current-password" className={field} invalid={Boolean(e.current_password)} describedBy={e.current_password ? "current-password-error" : undefined} />
+          <FieldError id="current-password-error" message={e.current_password} />
+        </div>
+      )}
       <div>
         <label htmlFor="new-password" className={labelClass}>
           New password
         </label>
-        <input id="new-password" name="new_password" type="password" autoComplete="new-password" minLength={8} required aria-describedby="new-password-hint" className={field} />
+        <PasswordInput
+          id="new-password"
+          name="new_password"
+          autoComplete="new-password"
+          className={field}
+          invalid={Boolean(e.new_password)}
+          describedBy={e.new_password ? "new-password-error new-password-hint" : "new-password-hint"}
+        />
         <p id="new-password-hint" className="mt-1 text-xs text-muted-foreground">
           At least 8 characters.
         </p>
+        <FieldError id="new-password-error" message={e.new_password} />
       </div>
       <div>
         <label htmlFor="confirm-password" className={labelClass}>
           Type it again
         </label>
-        <input id="confirm-password" name="confirm_password" type="password" autoComplete="new-password" minLength={8} required className={field} />
+        <PasswordInput id="confirm-password" name="confirm_password" autoComplete="new-password" className={field} invalid={Boolean(e.confirm_password)} describedBy={e.confirm_password ? "confirm-password-error" : undefined} />
+        <FieldError id="confirm-password-error" message={e.confirm_password} />
       </div>
-      {error && (
-        <p role="alert" className="rounded-md bg-destructive-soft p-3 text-sm font-medium text-destructive sm:col-span-2">
-          {error}
+      {state.message && (
+        <p role={state.ok ? "status" : "alert"} className={`rounded-md p-3 text-sm font-medium sm:col-span-2 ${state.ok ? "bg-success-soft text-success" : "bg-destructive-soft text-destructive"}`}>
+          {state.message}
         </p>
       )}
       <div className="sm:col-span-2">
         <button type="submit" disabled={pending} className="h-11 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-blue-700 disabled:opacity-60">
-          {pending ? "Saving" : "Change password"}
+          {pending ? "Saving" : recovery ? "Save new password" : "Change password"}
         </button>
       </div>
     </form>

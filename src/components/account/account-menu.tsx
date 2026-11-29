@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, Headphones, Heart, LogOut, MapPin, Package, UserRound } from "lucide-react";
+import { Bell, ChevronRight, Headphones, Heart, LogOut, MapPin, Package, UserRound } from "lucide-react";
 import { useShop } from "@/components/providers/shop-provider";
 import { cn } from "@/lib/utils";
 
 export const ACCOUNT_LINKS = [
   { href: "/account/orders", label: "My orders", hint: "Track, cancel or view past orders", icon: Package },
+  { href: "/account/notifications", label: "Notifications", hint: "Updates about your orders", icon: Bell },
   { href: "/wishlist", label: "Wishlist", hint: "Products you saved for later", icon: Heart },
   { href: "/account/addresses", label: "Saved addresses", hint: "Where we deliver your orders", icon: MapPin },
   { href: "/account/profile", label: "Profile and password", hint: "Name, mobile number and password", icon: UserRound },
@@ -15,7 +16,17 @@ export const ACCOUNT_LINKS = [
 ];
 
 /** Left-hand menu of the account area, like the account menu in shopping apps. */
-export function AccountMenu({ name, email }: { name: string; email: string }) {
+function Unread({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className="tabular ml-auto rounded-full bg-destructive px-2 text-xs font-bold text-white">
+      {count}
+      <span className="sr-only"> unread</span>
+    </span>
+  );
+}
+
+export function AccountMenu({ name, email, unread = 0 }: { name: string; email: string; unread?: number }) {
   const pathname = usePathname();
   const { signOut } = useShop();
   const initial = (name || email || "?").trim().charAt(0).toUpperCase();
@@ -47,6 +58,7 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
             >
               <Icon className="size-4 shrink-0" aria-hidden />
               {label}
+              {href === "/account/notifications" && <Unread count={unread} />}
             </Link>
           );
         })}
@@ -68,7 +80,7 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
 }
 
 /** The account home on phones: a list of big tappable rows, like the "Account" tab of a shopping app. */
-export function AccountTiles() {
+export function AccountTiles({ unread = 0 }: { unread?: number }) {
   const { signOut } = useShop();
   return (
     <ul className="panel divide-y overflow-hidden">
@@ -80,6 +92,7 @@ export function AccountTiles() {
               <span className="block font-semibold text-ink">{label}</span>
               <span className="block text-xs text-muted-foreground">{hint}</span>
             </span>
+            {href === "/account/notifications" && <Unread count={unread} />}
             <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
           </Link>
         </li>

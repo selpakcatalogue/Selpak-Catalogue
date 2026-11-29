@@ -10,8 +10,11 @@ async function Menu() {
   const userId = await getUserId();
   if (!userId) redirect("/login?next=/account");
   const supabase = await createClient();
-  const { data: profile } = await supabase.from("profiles").select("email, full_name").eq("id", userId).maybeSingle();
-  return <AccountMenu name={profile?.full_name ?? ""} email={profile?.email ?? ""} />;
+  const [{ data: profile }, { count: unread }] = await Promise.all([
+    supabase.from("profiles").select("email, full_name").eq("id", userId).maybeSingle(),
+    supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+  ]);
+  return <AccountMenu name={profile?.full_name ?? ""} email={profile?.email ?? ""} unread={unread ?? 0} />;
 }
 
 /** Account area: a menu on the left (on phones, the account home shows it as a list instead). */

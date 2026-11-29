@@ -429,6 +429,19 @@ test.describe.serial("admin panel", () => {
     await expect(page.getByRole("heading", { name: "Items to pack" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Delete order" })).toHaveCount(0);
 
+    // The admin confirms it, and the customer finds a notification about it
+    const orderNumber = ((await page.getByRole("heading", { level: 1 }).innerText()).match(/HS\d+/) ?? [""])[0];
+    await page.getByLabel("Move the order to").selectOption("confirmed");
+    await page.getByRole("button", { name: "Update order" }).click();
+    await expect(page.locator("section", { has: page.getByRole("heading", { name: "History" }) })).toContainText("Confirmed");
+    await shopper.goto("/account/notifications");
+    const note = () => shopper.getByRole("listitem").filter({ hasText: `Order ${orderNumber} is confirmed` });
+    await expect(note()).toContainText("Unread");
+    await expect(note().getByRole("link", { name: "View order" })).toHaveAttribute("href", `/account/orders/${orderId}`);
+    await note().getByRole("button", { name: /^Mark as read/ }).click();
+    await expect(note()).not.toContainText("Unread");
+    await shopper.goto(`/account/orders/${orderId}`);
+
     await shopper.getByRole("button", { name: "Cancel order" }).click();
     await shopper.getByRole("button", { name: "Yes, cancel order" }).click();
     await expect(shopper.getByText("Cancelled", { exact: true }).first()).toBeVisible();

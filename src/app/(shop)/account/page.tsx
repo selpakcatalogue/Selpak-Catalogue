@@ -12,12 +12,15 @@ async function AccountHome() {
   const userId = await getUserId();
   if (!userId) redirect("/login?next=/account");
   const supabase = await createClient();
-  const { data: orders } = await supabase
-    .from("orders")
-    .select("id, order_number, status, total, created_at, order_items(product_name, image_path)")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(3);
+  const [{ data: orders }, { count: unread }] = await Promise.all([
+    supabase
+      .from("orders")
+      .select("id, order_number, status, total, created_at, order_items(product_name, image_path)")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(3),
+    supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -63,7 +66,7 @@ async function AccountHome() {
       </section>
 
       <div className="md:hidden">
-        <AccountTiles />
+        <AccountTiles unread={unread ?? 0} />
       </div>
     </div>
   );

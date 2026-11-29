@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { createPublicClient } from "@/lib/supabase/public";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { addressSchema, fieldErrors, formToObject, profileSchema, type FormState } from "@/lib/validation";
 
@@ -63,5 +64,72 @@ export async function makeDefaultAddress(formData: FormData): Promise<void> {
   const supabase = await createClient();
   await supabase.from("addresses").update({ is_default: false }).eq("user_id", userId).neq("id", id);
   await supabase.from("addresses").update({ is_default: true }).eq("user_id", userId).eq("id", id);
+  refresh();
+}
+
+/** How long after opening a "forgot password" email link a new password can be set without the old one. */
+const RECOVERY_WINDOW_SECONDS = 15 * 60;
+
+/** True when this session was opened from a password-reset email link a few minutes ago. */
+export async function isRecentRecovery(): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const amr = data?.claims?.amr;
+  if (!Array.isArray(amr)) return false;
+  const now = Math.floor(Date.now() / 1000);
+  return amr.some((entry) => typeof entry === "object" && entry.method === "recovery" && now - entry.timestamp < RECOVERY_WINDOW_SECONDS);
+}
+
+/**
+ * Change the signed-in person's password. The current password is asked for (and checked with a
+ * separate sign-in that does not touch this session), except right after a password-reset email link.
+ */
+export async function changePassword(_prev: FormState, formData: FormData): Promise<FormState> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const email = typeof data?.claims?.email === "string" ? data.claims.email : null;
+  if (!data?.claims?.sub || !email) return SIGNED_OUT;
+
+  const current = String(formData.get("current_password") ?? "");
+  const password = String(formData.get("new_password") ?? "");
+  const again = String(formData.get("confirm_password") ?? "");
+  const errors: Record<string, string> = {};
+  const recovery = await isRecentRecovery();
+  if (!recovery && !current) errors.current_password = "Enter your current password.";
+  if (password.length < 8) errors.new_password = "Use at least 8 characters.";
+  else if (password.length > 72) errors.new_password = "Use at most 72 characters.";
+  else if (password !== again) errors.confirm_password = "The two new passwords do not match.";
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  if (!recovery) {
+    const checker = createPublicClient();
+    const { error } = await checker.auth.signInWithPassword({ email, password: current });
+    if (error) {
+      const busy = error.status === 429 || error.message.toLowerCase().includes("rate");
+      return busy ? { ok: false, message: "Too many tries. Wait a minute and try again." } : { ok: false, errors: { current_password: "That is not your current password." } };
+    }
+    await checker.auth.signOut({ scope: "local" });
+  }
+
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    const message = error.message.toLowerCase();
+    if (message.includes("different") || message.includes("same")) return { ok: false, errors: { new_password: "Choose a password different from your current one." } };
+    if (message.includes("weak") || message.includes("pwned") || message.includes("known")) return { ok: false, errors: { new_password: "This password is too easy to guess. Choose another." } };
+    return { ok: false, message: "Could not change the password. Sign out, sign in again and retry." };
+  }
+  refresh();
+  return { ok: true, message: "Password changed. Use the new password next time you sign in." };
+}
+
+/** Mark one notification (id) or all of them as read. Only the person's own notes can change (database rule). */
+export async function markNotificationsRead(formData: FormData): Promise<void> {
+  const userId = await getUserId();
+  if (!userId) return;
+  const supabase = await createClient();
+  const id = Number(formData.get("id"));
+  let request = supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", userId).is("read_at", null);
+  if (Number.isInteger(id) && id > 0) request = request.eq("id", id);
+  await request;
   refresh();
 }

@@ -41,7 +41,7 @@ export const visible = (locator: Locator) => locator.filter({ visible: true });
 export async function signIn(page: Page, who: { email: string; password: string }, next = "/account") {
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
   await page.getByLabel("Email").fill(who.email);
-  await page.getByLabel("Password").fill(who.password);
+  await page.getByLabel("Password", { exact: true }).fill(who.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(`**${next}`);
 }

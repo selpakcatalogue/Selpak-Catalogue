@@ -24,7 +24,11 @@ Storage) and Playwright. Designed to be hosted on Vercel.
 - The same checkout can never place an order twice, even if the button is pressed again
 - Optional announcement line at the top of every page, set in Store settings
 - Cart (kept in the browser for guests, in the account after sign-in) and wishlist
-- Register, sign in, profile and delivery addresses
+- Register, sign in, profile and delivery addresses; Show/Hide on password boxes
+- Forgot password: an email link to choose a new one (needs your own SMTP sender in Supabase so the
+  email reaches every customer); changing the password asks for the current one
+- Notifications: when the store confirms, packs, ships, delivers or cancels an order, the customer
+  sees it under Account → Notifications (no email or SMS yet)
 - Checkout with cash on delivery or online payment in **test mode**
 - Order page with progress, history, courier details and cancel-before-packing
 - Contact page with a message form, and policy pages (shipping, returns, privacy, terms)
@@ -35,6 +39,10 @@ Storage) and Playwright. Designed to be hosted on Vercel.
 - Works on phones and tablets: a Menu button instead of the sidebar, and tables become cards
 - Dashboard: orders to handle, sales, low stock
 - Products: add, edit, hide, several photos, MRP and selling price, stock, offer label
+- Products list: search, category, status (on sale, hidden, running low, out of stock) and sort, 25 per
+  page; tick many to put on sale, hide, set stock, move to a category or delete in one go
+- Inventory: what is sold out or running low, and a quick "stock arrived" box per product.
+  The running-low number is set in Store settings
 - Deleting a product or category: staff can only send a request with a reason (the item is hidden
   meanwhile) and an admin approves or rejects it under **Deletion requests**. An admin's own delete
   moves the item to the **Recycle Bin**, where it can be restored; removing it for good needs the

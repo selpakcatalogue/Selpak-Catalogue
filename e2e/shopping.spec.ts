@@ -30,7 +30,7 @@ test.describe.serial("shopping", () => {
     // Signing in keeps the cart and continues to checkout
     await summary.getByRole("link", { name: "Sign in to check out" }).click();
     await page.getByLabel("Email").fill(CUSTOMER.email);
-    await page.getByLabel("Password").fill(CUSTOMER.password);
+    await page.getByLabel("Password", { exact: true }).fill(CUSTOMER.password);
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.waitForURL("**/checkout");
     await ensureAddress(page);
@@ -217,5 +217,37 @@ test.describe.serial("shopping", () => {
     await form.getByRole("button", { name: "Save address" }).click();
     await expect(form.getByText("Enter a 6-digit PIN code.")).toBeVisible();
     await expect(form.getByText("Enter a 10-digit mobile number.")).toBeVisible();
+  });
+
+  test("passwords can be shown, a forgotten one gets a link, and changing one needs the current password", async ({ page }) => {
+    await page.goto("/login");
+    const password = visible(page.getByLabel("Password", { exact: true }));
+    await password.fill("secret-123");
+    await expect(password).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Show password" }).click();
+    await expect(password).toHaveAttribute("type", "text");
+    await page.getByRole("button", { name: "Hide password" }).click();
+    await expect(password).toHaveAttribute("type", "password");
+
+    // Forgot password: the answer never tells whether an account exists (no email is sent for this one)
+    await page.getByRole("link", { name: "Forgot your password?" }).click();
+    await page.waitForURL("**/forgot-password");
+    await visible(page.getByLabel("Email")).fill(`nobody.${Date.now()}@householdstore.in`);
+    await page.getByRole("button", { name: "Send me a link" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Check your email" })).toBeVisible();
+
+    // Changing the password asks for the current one first
+    await signIn(page, CUSTOMER, "/account/profile");
+    const form = page.locator("#password");
+    const fill = async (current: string, next: string, again: string) => {
+      await form.getByLabel("Current password").fill(current);
+      await form.getByLabel("New password").fill(next);
+      await form.getByLabel("Type it again").fill(again);
+      await form.getByRole("button", { name: "Change password" }).click();
+    };
+    await fill(CUSTOMER.password, "another-pass-123", "different-pass-456");
+    await expect(form.getByText("The two new passwords do not match.")).toBeVisible();
+    await fill("definitely-not-it-1", "another-pass-123", "another-pass-123");
+    await expect(form.getByText("That is not your current password.")).toBeVisible();
   });
 });

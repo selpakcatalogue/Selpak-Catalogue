@@ -4,6 +4,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { mergeLocalCartToAccount } from "@/components/providers/shop-provider";
 import { createClient } from "@/lib/supabase/client";
+import { PasswordInput } from "./password-input";
 
 const field = "h-12 w-full rounded-md border border-input bg-card px-3 text-base";
 const label = "mb-1.5 block text-sm font-semibold";
@@ -32,7 +33,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     () => window.location.search,
     () => "",
   );
-  const next = safeNext(new URLSearchParams(search).get("next"));
+  const params = new URLSearchParams(search);
+  const next = safeNext(params.get("next"));
+  // Coming back from an email link that no longer works (used, expired or opened in another browser).
+  const linkFailed = params.get("error") === "link";
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checkEmail, setCheckEmail] = useState<string | null>(null);
@@ -112,14 +116,11 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         <label htmlFor="password" className={label}>
           Password
         </label>
-        <input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete={mode === "login" ? "current-password" : "new-password"}
-          minLength={8}
-          required
-          aria-describedby={mode === "register" ? "password-hint" : undefined}
+          describedBy={mode === "register" ? "password-hint" : undefined}
           className={field}
         />
         {mode === "register" && (
@@ -132,6 +133,15 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       {error && (
         <p role="alert" className="rounded-md bg-destructive-soft p-3 text-sm font-medium text-destructive">
           {error}
+        </p>
+      )}
+      {!error && linkFailed && (
+        <p role="alert" className="rounded-md bg-warning-soft p-3 text-sm font-medium text-warning">
+          That email link has expired or was opened in another browser. Sign in, or{" "}
+          <Link href="/forgot-password" className="font-semibold underline">
+            ask for a new link
+          </Link>
+          .
         </p>
       )}
 
@@ -150,12 +160,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         </Link>
       </p>
       {mode === "login" && (
-        <p className="text-center text-sm text-muted-foreground">
-          Forgot your password?{" "}
-          <Link href="/contact" className="font-semibold text-primary underline-offset-4 hover:underline">
-            Contact us
-          </Link>{" "}
-          and we will help you get back in.
+        <p className="text-center text-sm">
+          <Link href="/forgot-password" className="font-semibold text-primary underline-offset-4 hover:underline">
+            Forgot your password?
+          </Link>
         </p>
       )}
     </form>
