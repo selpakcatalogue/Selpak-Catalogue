@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { MAX_QUANTITY, useShop } from "@/components/providers/shop-provider";
 import { formatPrice, imageUrl, productTitle } from "@/lib/format";
@@ -12,7 +13,8 @@ import type { ProductSummary } from "@/lib/types";
 import { QuantityStepper } from "./add-to-cart";
 
 export function CartView({ shippingFee, freeShippingMin }: { shippingFee: number; freeShippingMin: number }) {
-  const { ready, lines, userId, setQuantity, remove } = useShop();
+  const { ready, lines, userId, setQuantity, remove, whenSaved } = useShop();
+  const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [products, setProducts] = useState<ProductSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -163,6 +165,14 @@ export function CartView({ shippingFee, freeShippingMin }: { shippingFee: number
         ) : (
           <Link
             href={userId ? "/checkout" : "/login?next=/checkout"}
+            prefetch={false}
+            onClick={async (event) => {
+              if (!userId) return;
+              // Checkout reads the cart on the server, so let the last change finish saving first.
+              event.preventDefault();
+              await whenSaved();
+              router.push("/checkout");
+            }}
             className="mt-5 flex h-12 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
           >
             {userId ? "Go to checkout" : "Sign in to check out"}

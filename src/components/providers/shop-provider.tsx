@@ -19,6 +19,7 @@ interface ShopContextValue {
   remove: (productId: number) => Promise<void>;
   clearLocal: () => void;
   reloadCart: () => Promise<void>;
+  whenSaved: () => Promise<void>;
   wishlist: number[];
   /** Returns "login" when the visitor has to sign in first, "error" when saving failed (a message is already shown). */
   toggleWishlist: (productId: number) => Promise<"added" | "removed" | "login" | "error">;
@@ -93,6 +94,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   const [lines, setLines] = useState<Lines>({});
   const [wishlist, setWishlist] = useState<number[]>([]);
   const userRef = useRef<string | null | undefined>(undefined);
+  const pendingRef = useRef<Promise<void>>(Promise.resolve());
 
   const loadAccount = useCallback(
     async (uid: string) => {
@@ -140,19 +142,27 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
         writeLocal(next);
         return;
       }
-      const { error } =
-        quantity <= 0
-          ? await supabase.from("cart_items").delete().eq("user_id", userId).eq("product_id", productId)
-          : await supabase
-              .from("cart_items")
-              .upsert({ user_id: userId, product_id: productId, quantity: next[productId] }, { onConflict: "user_id,product_id" });
-      if (error) {
-        setLines(previous);
-        toast.error("Could not update your cart. Check your connection and try again.");
-      }
+      const write = (async () => {
+        const { error } =
+          quantity <= 0
+            ? await supabase.from("cart_items").delete().eq("user_id", userId).eq("product_id", productId)
+            : await supabase
+                .from("cart_items")
+                .upsert({ user_id: userId, product_id: productId, quantity: next[productId] }, { onConflict: "user_id,product_id" });
+        if (error) {
+          setLines(previous);
+          toast.error("Could not update your cart. Check your connection and try again.");
+        }
+      })();
+      // Remember unfinished saves so checkout can wait for them (see whenSaved).
+      pendingRef.current = pendingRef.current.then(() => write);
+      await write;
     },
     [lines, supabase, userId],
   );
+
+  /** Resolves once every cart change has reached the account. Checkout reads the cart on the server. */
+  const whenSaved = useCallback(() => pendingRef.current, []);
 
   const add = useCallback(
     (productId: number, quantity = 1) => save(productId, (lines[productId] ?? 0) + quantity),
@@ -176,12 +186,14 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
 
   const toggleWishlist = useCallback(
     async (productId: number) => {
-      if (!userId) return "login" as const;
+      // A click can arrive before the saved session has been read; ask Supabase directly in that case.
+      const uid = userId ?? (await supabase.auth.getSession()).data.session?.user.id ?? null;
+      if (!uid) return "login" as const;
       const has = wishlist.includes(productId);
       setWishlist(has ? wishlist.filter((id) => id !== productId) : [...wishlist, productId]);
       const { error } = has
-        ? await supabase.from("wishlist_items").delete().eq("user_id", userId).eq("product_id", productId)
-        : await supabase.from("wishlist_items").insert({ user_id: userId, product_id: productId });
+        ? await supabase.from("wishlist_items").delete().eq("user_id", uid).eq("product_id", productId)
+        : await supabase.from("wishlist_items").upsert({ user_id: uid, product_id: productId }, { onConflict: "user_id,product_id", ignoreDuplicates: true });
       if (error) {
         setWishlist(wishlist);
         toast.error("Could not update your wishlist. Try again.");
@@ -209,11 +221,12 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       remove,
       clearLocal,
       reloadCart,
+      whenSaved,
       wishlist,
       toggleWishlist,
       signOut,
     }),
-    [ready, userId, email, lines, add, save, remove, clearLocal, reloadCart, wishlist, toggleWishlist, signOut],
+    [ready, userId, email, lines, add, save, remove, clearLocal, reloadCart, whenSaved, wishlist, toggleWishlist, signOut],
   );
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;

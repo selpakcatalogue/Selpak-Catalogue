@@ -2,7 +2,6 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { mergeLocalCartToAccount } from "@/components/providers/shop-provider";
 import { createClient } from "@/lib/supabase/client";
 
@@ -27,7 +26,6 @@ function friendlyError(message: string): string {
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const supabase = useMemo(() => createClient(), []);
-  const router = useRouter();
   // The address bar is the source of truth for where to go after signing in.
   const search = useSyncExternalStore(
     () => () => {},
@@ -75,8 +73,9 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     }
 
     await mergeLocalCartToAccount(supabase, result.data.user.id);
-    router.replace(next);
-    router.refresh();
+    // A full page load, not a client-side move: pages fetched ahead of time while signed out
+    // (for example /account answering "please sign in") must not be reused after signing in.
+    window.location.assign(next);
   }
 
   if (checkEmail) {

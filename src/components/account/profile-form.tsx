@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useShop } from "@/components/providers/shop-provider";
 import { updateProfile } from "@/lib/actions/account";
@@ -54,14 +53,14 @@ export function ProfileForm({ fullName, phone, email }: { fullName: string; phon
 
 export function SignOutButton() {
   const { signOut } = useShop();
-  const router = useRouter();
   return (
     <button
       type="button"
       onClick={async () => {
         await signOut();
-        router.replace("/");
-        router.refresh();
+        // Full page load on purpose, so nothing from the signed-in session stays in memory.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.assign("/");
       }}
       className="h-10 rounded-full border border-input px-5 text-sm font-semibold hover:bg-secondary"
     >

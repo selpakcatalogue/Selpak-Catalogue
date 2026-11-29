@@ -139,7 +139,8 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   updateTag(CATALOG_TAG);
   if (!id) redirect(`/admin/products/${productId}?saved=1`);
   refresh();
-  return problems.length > 0 ? { ok: false, message: `Product saved, but: ${problems.join(" ")}` } : { ok: true, message: "Product saved. It is live on the store." };
+  if (problems.length > 0) return { ok: false, message: `Product saved, but: ${problems.join(" ")}` };
+  return { ok: true, message: values.is_active ? "Product saved. It is live on the store." : "Product saved. It is hidden from the store." };
 }
 
 export async function deleteProductImage(imageId: number): Promise<void> {

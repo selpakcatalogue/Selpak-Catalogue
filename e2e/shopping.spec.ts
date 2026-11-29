@@ -1,0 +1,136 @@
+import { expect, test, type Page } from "@playwright/test";
+import { CUSTOMER, emptyCart, expectCartCount, signIn, visible, watchConsole } from "./helpers";
+
+/** Makes sure the test customer has a delivery address, adding one through the checkout form if needed. */
+async function ensureAddress(page: Page) {
+  await expect(page.getByRole("heading", { name: "1. Delivery address" })).toBeVisible();
+  if ((await page.getByRole("radio", { name: /Mobile:/ }).count()) > 0) return;
+  await visible(page.getByLabel("Full name")).fill("Test Customer");
+  await visible(page.getByLabel("Mobile number")).fill("9876543210");
+  await visible(page.getByLabel("House number and street")).fill("12 Shanti Nagar, MG Road");
+  await visible(page.getByLabel("City")).fill("Pune");
+  await visible(page.getByLabel("PIN code")).fill("411001");
+  await visible(page.getByLabel("State")).selectOption("Maharashtra");
+  await visible(page.getByRole("button", { name: "Save address" })).click();
+  await expect(page.getByRole("radio", { name: /Test Customer/ }).first()).toBeVisible();
+}
+
+test.describe.serial("shopping", () => {
+  test.beforeAll(async ({ browser }) => {
+    // Start from an empty account cart, whatever an earlier run left behind.
+    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+    const page = await context.newPage();
+    await signIn(page, CUSTOMER);
+    await emptyCart(page);
+    await context.close();
+  });
+
+  test("a guest's cart survives signing in, and a cash-on-delivery order can be placed and cancelled", async ({ page }) => {
+    const errors = watchConsole(page);
+
+    // Guest fills the cart
+    await page.goto("/category/facial-tissue");
+    await page.getByRole("button", { name: "Add Facial Tissue Mini, 70 sheets to cart" }).click();
+    await expectCartCount(page, 1);
+    await visible(page.getByRole("button", { name: "Increase quantity" })).first().click();
+    await expectCartCount(page, 2);
+
+    // Cart shows the right sum: 2 x 175 = 350, below the free-delivery limit
+    await page.goto("/cart");
+    const summary = page.getByRole("complementary", { name: "Order summary" });
+    await expect(summary).toContainText("₹350");
+    await expect(summary).toContainText(/Add ₹\d+ more for free delivery/);
+
+    // Signing in keeps the cart and continues to checkout
+    await summary.getByRole("link", { name: "Sign in to check out" }).click();
+    await page.getByLabel("Email").fill(CUSTOMER.email);
+    await page.getByLabel("Password").fill(CUSTOMER.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL("**/checkout");
+    await ensureAddress(page);
+    await expect(page.getByRole("complementary", { name: "Your order" })).toContainText("Facial Tissue Mini");
+
+    // Place the order with cash on delivery
+    await page.getByRole("radio", { name: /Cash on delivery/ }).check();
+    await page.getByRole("button", { name: /Place order for/ }).click();
+    await page.waitForURL(/\/account\/orders\/\d+\?placed=1/);
+    await expect(page.getByText("Thank you. Your order is placed.")).toBeVisible();
+    await expect(visible(page.locator("main"))).toContainText("Facial Tissue Mini");
+    await expectCartCount(page, 0);
+
+    // The customer can cancel it before it is packed
+    await page.getByRole("button", { name: "Cancel order" }).click();
+    await page.getByRole("button", { name: "Yes, cancel order" }).click();
+    await expect(page.getByText("Cancelled", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cancel order" })).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("online payment in test mode: a failed try can be retried and then succeeds", async ({ page }) => {
+    await signIn(page, CUSTOMER);
+    await page.goto("/product/nap-cocktail-50");
+    await page.getByRole("button", { name: /^Add .* to cart$/ }).first().click();
+    await expect(page.getByText(/^Added to cart/)).toBeVisible(); // shown once the cart is saved to the account
+    await expectCartCount(page, 1);
+
+    // Go through the cart, the way a shopper does
+    await page.goto("/cart");
+    await page.getByRole("link", { name: "Go to checkout" }).click();
+    await page.waitForURL("**/checkout");
+    await ensureAddress(page);
+    await page.getByRole("radio", { name: /Pay online/ }).check();
+    await page.getByRole("button", { name: /Place order for/ }).click();
+    await page.waitForURL(/\/checkout\/pay\/\d+/);
+    await expect(page.getByText("Test mode.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Simulate a failed payment" }).click();
+    await expect(page.getByText("The payment did not go through.")).toBeVisible();
+
+    await page.getByRole("button", { name: /^Pay .*\(test\)$/ }).click();
+    await page.waitForURL(/\/account\/orders\/\d+\?placed=1/);
+    await expect(visible(page.locator("main"))).toContainText("Online payment: paid");
+
+    // Tidy up: cancel so stock goes back
+    await page.getByRole("button", { name: "Cancel order" }).click();
+    await page.getByRole("button", { name: "Yes, cancel order" }).click();
+    await expect(page.getByText("Cancelled", { exact: true }).first()).toBeVisible();
+  });
+
+  test("checkout and account are closed to signed-out visitors", async ({ page }) => {
+    await page.goto("/checkout");
+    await page.waitForURL(/\/login\?next=%2Fcheckout/);
+    await page.goto("/account/orders");
+    await page.waitForURL(/\/login\?next=/);
+  });
+
+  test("wishlist asks signed-out visitors to sign in and saves for signed-in customers", async ({ page }) => {
+    await page.goto("/product/hanky-menthol");
+    await page.getByRole("button", { name: "Save for later" }).click();
+    await expect(page.getByText("Sign in to save products to your wishlist.")).toBeVisible();
+
+    await signIn(page, CUSTOMER);
+    await page.goto("/product/hanky-menthol");
+    const save = page.getByRole("button", { name: /Save for later|Saved/ });
+    if ((await save.innerText()).includes("Saved")) await save.click(); // start from a clean state
+    await expect(page.getByRole("button", { name: "Save for later" })).toBeVisible();
+    await page.getByRole("button", { name: "Save for later" }).click();
+    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+    await page.goto("/wishlist");
+    await expect(visible(page.getByRole("link", { name: "Hanky Menthol Scented" })).first()).toBeVisible();
+
+    await page.goto("/product/hanky-menthol");
+    await page.getByRole("button", { name: "Saved" }).click();
+    await expect(page.getByRole("button", { name: "Save for later" })).toBeVisible();
+  });
+
+  test("the address form explains what is wrong", async ({ page }) => {
+    await signIn(page, CUSTOMER);
+    await page.goto("/account");
+    const form = page.locator("form", { has: page.locator("#address-new-full_name") });
+    await form.getByLabel("PIN code").fill("12");
+    await form.getByRole("button", { name: "Save address" }).click();
+    await expect(form.getByText("Enter a 6-digit PIN code.")).toBeVisible();
+    await expect(form.getByText("Enter a 10-digit mobile number.")).toBeVisible();
+  });
+});

@@ -1,0 +1,64 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, type Locator, type Page } from "@playwright/test";
+
+/** Test logins live in .test-accounts.local (git-ignored): customer, password, admin, admin_password. */
+function readAccounts(): Record<string, string> {
+  const file = join(process.cwd(), ".test-accounts.local");
+  const text = readFileSync(file, "utf8").replace(/^﻿/, "");
+  return Object.fromEntries(
+    text
+      .split(/\r?\n/)
+      .filter((line) => line.includes("="))
+      .map((line) => [line.slice(0, line.indexOf("=")).trim(), line.slice(line.indexOf("=") + 1).trim()]),
+  );
+}
+
+const accounts = readAccounts();
+export const CUSTOMER = { email: accounts.customer, password: accounts.password };
+export const ADMIN = { email: accounts.admin, password: accounts.admin_password };
+
+/** Next.js keeps the previous page in the DOM (hidden) for instant back navigation; tests only want what is visible. */
+export const visible = (locator: Locator) => locator.filter({ visible: true });
+
+export async function signIn(page: Page, who: { email: string; password: string }, next = "/account") {
+  await page.goto(`/login?next=${encodeURIComponent(next)}`);
+  await page.getByLabel("Email").fill(who.email);
+  await page.getByLabel("Password").fill(who.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(`**${next}`);
+}
+
+/** Fails the test if the page logs an error or throws. Call at the start of a test. */
+export function watchConsole(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text().split("\n")[0]);
+  });
+  page.on("pageerror", (error) => errors.push(String(error)));
+  return errors;
+}
+
+/** Removes everything from the signed-in customer's cart, so a test never starts with leftovers from an earlier run. */
+export async function emptyCart(page: Page) {
+  await page.goto("/cart");
+  await expect(visible(page.getByRole("heading", { level: 1, name: "Your cart" }))).toBeVisible();
+  const empty = visible(page.getByText("Your cart is empty"));
+  const remove = visible(page.getByRole("button", { name: /^Remove / }));
+  await expect(empty.or(remove.first())).toBeVisible();
+  while ((await remove.count()) > 0) {
+    const before = await remove.count();
+    await remove.first().click();
+    await expect.poll(() => remove.count()).toBeLessThan(before);
+  }
+  await expect(empty).toBeVisible();
+}
+
+export async function cartCount(page: Page): Promise<number> {
+  const label = await page.getByRole("link", { name: /^Cart,/ }).getAttribute("aria-label");
+  return Number(label?.match(/(\d+)/)?.[1] ?? 0);
+}
+
+export async function expectCartCount(page: Page, count: number) {
+  await expect.poll(() => cartCount(page)).toBe(count);
+}
