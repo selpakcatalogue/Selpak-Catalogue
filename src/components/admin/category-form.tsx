@@ -1,9 +1,10 @@
 "use client";
 
 import { useActionState } from "react";
-import { deleteCategory, saveCategory } from "@/lib/actions/admin";
+import { saveCategory } from "@/lib/actions/admin";
 import type { FormState } from "@/lib/validation";
-import { ConfirmSubmit, Field, FormMessage, SubmitButton, Toggle } from "./ui";
+import { DeletionControl } from "./deletion";
+import { Field, FormMessage, SubmitButton, Toggle } from "./ui";
 
 export interface CategoryValues {
   id?: number;
@@ -15,9 +16,8 @@ export interface CategoryValues {
 
 const initial: FormState = { ok: false };
 
-export function CategoryForm({ category }: { category: CategoryValues }) {
+export function CategoryForm({ category, isAdmin = false, pendingSince = null }: { category: CategoryValues; isAdmin?: boolean; pendingSince?: string | null }) {
   const [state, action] = useActionState(saveCategory, initial);
-  const [deleteState, deleteAction] = useActionState(deleteCategory, initial);
   const suffix = category.id ? `-${category.id}` : "-new";
 
   return (
@@ -37,13 +37,7 @@ export function CategoryForm({ category }: { category: CategoryValues }) {
         </div>
       </form>
 
-      {category.id && (
-        <form action={deleteAction} className="space-y-2">
-          <input type="hidden" name="id" value={category.id} />
-          <ConfirmSubmit label="Delete category" question="Delete this category?" confirmLabel="Yes, delete it" />
-          <FormMessage state={deleteState} />
-        </form>
-      )}
+      {category.id && <DeletionControl entity="category" id={category.id} label={category.name} isAdmin={isAdmin} pendingSince={pendingSince} />}
     </div>
   );
 }

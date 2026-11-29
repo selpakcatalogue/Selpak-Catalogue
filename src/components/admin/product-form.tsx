@@ -3,10 +3,11 @@
 import { useActionState, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { deleteProduct, deleteProductImage, saveProduct } from "@/lib/actions/admin";
+import { deleteProductImage, saveProduct } from "@/lib/actions/admin";
 import { discountPercent, imageUrl } from "@/lib/format";
 import type { FormState } from "@/lib/validation";
-import { ConfirmSubmit, Field, FormMessage, inputClass, quietButton, SubmitButton, Toggle } from "./ui";
+import { DeletionControl } from "./deletion";
+import { Field, FormMessage, inputClass, quietButton, SubmitButton, Toggle } from "./ui";
 
 export interface ProductFormValues {
   id?: number;
@@ -32,10 +33,15 @@ export function ProductForm({
   product,
   categories,
   brands,
+  isAdmin = false,
+  pendingSince = null,
 }: {
   product: ProductFormValues;
   categories: { id: number; name: string }[];
   brands: string[];
+  isAdmin?: boolean;
+  /** When a deletion request for this product is waiting, when it was sent. */
+  pendingSince?: string | null;
 }) {
   const [state, action] = useActionState(saveProduct, initial);
   const [mrp, setMrp] = useState(product.mrp?.toString() ?? "");
@@ -126,13 +132,18 @@ export function ProductForm({
         </div>
       </form>
 
-      {editing && (
-        <form action={deleteProduct} className="panel p-5">
-          <input type="hidden" name="id" value={product.id} />
-          <h2 className="mb-2 text-lg font-bold">Delete this product</h2>
-          <p className="mb-3 text-sm text-muted-foreground">Past orders keep their record of it. To stop selling for a while, switch off On sale instead.</p>
-          <ConfirmSubmit label="Delete product" question="Delete this product for good?" confirmLabel="Yes, delete it" />
-        </form>
+      {editing && product.id && (
+        <section className="panel p-5" aria-labelledby="delete-heading">
+          <h2 id="delete-heading" className="mb-2 text-lg font-bold">
+            Delete this product
+          </h2>
+          <p className="mb-3 text-sm text-muted-foreground">
+            {isAdmin
+              ? "The product moves to the Recycle Bin, where you can restore it or delete it for good. Past orders keep their record of it."
+              : "An admin has to approve deletions. The product is hidden from the store while the request waits. To stop selling for a while, switch off On sale instead."}
+          </p>
+          <DeletionControl entity="product" id={product.id} label={[product.name, product.size_label].filter(Boolean).join(", ")} isAdmin={isAdmin} pendingSince={pendingSince} />
+        </section>
       )}
     </div>
   );

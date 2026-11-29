@@ -3,25 +3,43 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductForm } from "@/components/admin/product-form";
 import { requireStaffPage } from "@/lib/admin";
+import { formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Edit product" };
 
 export default async function EditProductPage({ params, searchParams }: PageProps<"/admin/products/[id]">) {
-  const { supabase } = await requireStaffPage();
+  const { supabase, role } = await requireStaffPage();
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const productId = Number(id);
   if (!Number.isInteger(productId)) notFound();
 
-  const [{ data: product }, { data: categories }, { data: brands }] = await Promise.all([
+  const [{ data: product }, { data: categories }, { data: brands }, { data: pendingRequest }] = await Promise.all([
     supabase
       .from("products")
-      .select("id, name, slug, category_id, size_label, description, sku, barcode, mrp, price, stock, badge, is_featured, is_active, brands(name), product_images(id, path, sort_order)")
+      .select("id, name, slug, category_id, size_label, description, sku, barcode, mrp, price, stock, badge, is_featured, is_active, deleted_at, brands(name), product_images(id, path, sort_order)")
       .eq("id", productId)
       .maybeSingle(),
-    supabase.from("categories").select("id, name").order("sort_order").order("name"),
+    supabase.from("categories").select("id, name").is("deleted_at", null).order("sort_order").order("name"),
     supabase.from("brands").select("name").order("name"),
+    supabase.from("deletion_requests").select("requested_at").eq("entity_type", "product").eq("entity_id", productId).eq("status", "pending").maybeSingle(),
   ]);
   if (!product) notFound();
+
+  if (product.deleted_at) {
+    return (
+      <div className="max-w-2xl space-y-4">
+        <h1 className="text-2xl font-bold">{product.name}</h1>
+        <p role="status" className="rounded-md bg-warning-soft p-4 text-sm text-warning">
+          This product is in the Recycle Bin (deleted {formatDateTime(product.deleted_at)}). Restore it from the Recycle Bin to edit it again.
+        </p>
+        {role === "admin" && (
+          <Link href="/admin/recycle-bin" className="inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground">
+            Open the Recycle Bin
+          </Link>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-4xl space-y-5">
@@ -44,7 +62,9 @@ export default async function EditProductPage({ params, searchParams }: PageProp
         </p>
       )}
       <ProductForm
-        key={`${product.id}-${product.product_images.length}`}
+        key={`${product.id}-${product.product_images.length}-${pendingRequest ? "pending" : "open"}`}
+        isAdmin={role === "admin"}
+        pendingSince={pendingRequest ? formatDateTime(pendingRequest.requested_at) : null}
         categories={categories ?? []}
         brands={(brands ?? []).map((brand) => brand.name)}
         product={{

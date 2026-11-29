@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { ADMIN, CUSTOMER, emptyCart, ensureAddress, signIn, visible, watchConsole } from "./helpers";
+import { ADMIN, CUSTOMER, emptyCart, ensureAddress, signIn, signInAdmin, STAFF, visible, watchConsole } from "./helpers";
 
 const stamp = Date.now().toString().slice(-6);
 const CATEGORY = `Test Aisle ${stamp}`;
@@ -9,18 +9,28 @@ const PHOTO = join(process.cwd(), "public", "seed", "kt-2.png");
 
 test.describe.serial("admin panel", () => {
   test("customers and signed-out visitors cannot open the admin panel", async ({ page }) => {
+    // Signed out: the admin panel has its own sign-in page
     await page.goto("/admin");
-    await page.waitForURL(/\/login\?next=%2Fadmin/);
+    await page.waitForURL(/\/admin\/login\?next=%2Fadmin/);
+    await expect(page.getByRole("heading", { name: "Admin sign in" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
 
+    // A customer's password is accepted, but the panel stays closed
+    await page.getByLabel("Email").fill(CUSTOMER.email);
+    await page.getByLabel("Password", { exact: true }).fill(CUSTOMER.password);
+    await page.getByRole("button", { name: "Sign in to admin" }).click();
+    await expect(page.getByText("This account does not have admin access.")).toBeVisible();
+
+    // Signed in on the shop, a customer typing an admin address is sent to the admin sign-in page
     await signIn(page, CUSTOMER);
     await page.goto("/admin/products");
-    await page.waitForURL("**/account");
-    await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
+    await page.waitForURL(/\/admin\/login\?denied=1/);
+    await expect(page.getByText(/not an admin or staff account/)).toBeVisible();
   });
 
   test("the client adds a category and a product with a photo, and shoppers see them straight away", async ({ page, browser }) => {
     const errors = watchConsole(page);
-    await signIn(page, ADMIN, "/admin");
+    await signInAdmin(page, ADMIN);
     await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
     // New category
@@ -81,17 +91,29 @@ test.describe.serial("admin panel", () => {
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Selling price cannot be more than MRP.")).toBeVisible();
 
-    // Clean up through the same screens the client uses
+    // Clean up through the same screens the client uses: Recycle Bin, then delete for good
+    const productId = page.url().match(/products\/(\d+)/)![1];
     await page.getByRole("button", { name: "Delete product" }).click();
-    await page.getByRole("button", { name: "Yes, delete it" }).click();
-    await page.waitForURL("**/admin/products?deleted=1");
+    await page.getByRole("button", { name: "Move to Recycle Bin" }).click();
+    await expect(page.getByText(/This product is in the Recycle Bin/)).toBeVisible();
 
     await page.goto("/admin/categories");
     const row = visible(page.locator("li", { has: page.locator("summary", { hasText: CATEGORY }) }));
     await row.locator("summary").click();
     await row.getByRole("button", { name: "Delete category" }).click();
-    await row.getByRole("button", { name: "Yes, delete it" }).click();
+    await row.getByRole("button", { name: "Move to Recycle Bin" }).click();
     await expect(page.locator("summary", { hasText: CATEGORY })).toHaveCount(0);
+
+    await page.goto("/admin/recycle-bin");
+    for (const label of [`${PRODUCT}, 1 litre`, CATEGORY]) {
+      const item = visible(page.locator("li", { hasText: label }));
+      await item.getByRole("button", { name: /^Delete for good/ }).click();
+      await item.getByLabel("Type your admin password to confirm").fill(ADMIN.password);
+      await item.getByRole("button", { name: "Delete for good" }).click();
+      await expect(page.locator("li", { hasText: label })).toHaveCount(0);
+    }
+    await page.goto(`/admin/products/${productId}`);
+    await expect(page.getByRole("heading", { name: "This page is not on our shelves" })).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -114,7 +136,7 @@ test.describe.serial("admin panel", () => {
     await shopper.context().close();
 
     // Staff see it, tick it off and delete it
-    await signIn(page, ADMIN, "/admin");
+    await signInAdmin(page, ADMIN);
     await page.goto("/admin/messages");
     const item = visible(page.locator("li", { hasText: text }));
     await expect(item).toBeVisible();
@@ -127,13 +149,82 @@ test.describe.serial("admin panel", () => {
   });
 
   test("a category that still has products cannot be deleted", async ({ page }) => {
-    await signIn(page, ADMIN, "/admin");
+    await signInAdmin(page, ADMIN);
     await page.goto("/admin/categories");
     const row = visible(page.locator("li", { has: page.locator("summary", { hasText: "Napkins" }) }));
     await row.locator("summary").click();
     await row.getByRole("button", { name: "Delete category" }).click();
-    await row.getByRole("button", { name: "Yes, delete it" }).click();
+    await row.getByRole("button", { name: "Move to Recycle Bin" }).click();
     await expect(row.getByText(/This category still has \d+ products/)).toBeVisible();
+  });
+
+  test("staff can only ask to delete; the admin approves, restores, and deletes for good with the password", async ({ page, browser }) => {
+    const name = `Approval Test Product ${stamp}`;
+
+    // The admin adds a product to work with
+    await signInAdmin(page, ADMIN);
+    await page.goto("/admin/products/new");
+    await page.getByLabel("Product name").fill(name);
+    await page.getByLabel("Category").selectOption({ label: "Napkins" });
+    await page.getByLabel("MRP (₹)").fill("90");
+    await page.getByLabel("Selling price (₹)").fill("90");
+    await page.getByRole("spinbutton", { name: "Stock" }).fill("2");
+    await page.getByRole("button", { name: "Add product" }).click();
+    await page.waitForURL(/\/admin\/products\/\d+\?saved=1/);
+    const productPath = new URL(page.url()).pathname;
+
+    // Staff ask for it to be deleted; they cannot delete it themselves
+    const staff = await (await browser.newContext()).newPage();
+    await signInAdmin(staff, STAFF);
+    await expect(staff.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Recycle bin" })).toHaveCount(0);
+    await staff.goto(productPath);
+    await staff.getByRole("button", { name: "Request deletion" }).click();
+    await staff.getByRole("button", { name: "Send request" }).click();
+    await expect(staff.getByText("Tell the admin why this should be deleted.")).toBeVisible();
+    await staff.getByLabel("Reason").fill("Duplicate listing made by the test");
+    await staff.getByRole("button", { name: "Send request" }).click();
+    await expect(staff.getByText(/deletion request is waiting for an admin/)).toBeVisible();
+    await staff.goto("/admin/recycle-bin");
+    await staff.waitForURL(/\/admin\/dashboard\?admin-only=1/);
+    await staff.context().close();
+
+    // The admin sees the request, with who asked and why, and approves it
+    await page.goto("/admin/approvals");
+    const request = visible(page.locator("li", { hasText: name }));
+    await expect(request).toContainText("Duplicate listing made by the test");
+    await expect(request).toContainText("Store Staff");
+    await request.getByRole("button", { name: /^Approve/ }).click();
+    await expect(page.locator("li", { hasText: name })).toHaveCount(0);
+    await expect(visible(page.locator("tr", { hasText: name }))).toContainText("approved");
+
+    // It is in the Recycle Bin; restoring brings it back (hidden)
+    await page.goto("/admin/recycle-bin");
+    const binned = () => visible(page.locator("li", { hasText: name }));
+    await binned().getByRole("button", { name: /^Restore/ }).click();
+    await expect(binned()).toHaveCount(0);
+    await page.goto(productPath);
+    await expect(page.getByRole("heading", { name: "Edit product" })).toBeVisible();
+    await expect(visible(page.getByRole("checkbox", { name: /^On sale/ }))).not.toBeChecked();
+
+    // Back to the bin, then delete for good: the wrong password is refused
+    await page.getByRole("button", { name: "Delete product" }).click();
+    await page.getByRole("button", { name: "Move to Recycle Bin" }).click();
+    await expect(page.getByText(/This product is in the Recycle Bin/)).toBeVisible();
+    await page.goto("/admin/recycle-bin");
+    await binned().getByRole("button", { name: /^Delete for good/ }).click();
+    await binned().getByLabel("Type your admin password to confirm").fill("definitely-not-the-password");
+    await binned().getByRole("button", { name: "Delete for good" }).click();
+    await expect(binned().getByText("That password is not correct.")).toBeVisible();
+    await binned().getByLabel("Type your admin password to confirm").fill(ADMIN.password);
+    await binned().getByRole("button", { name: "Delete for good" }).click();
+    await expect(binned()).toHaveCount(0);
+
+    // Every step is in the activity log
+    await page.goto("/admin/activity");
+    const log = visible(page.locator("tbody"));
+    for (const step of ["Asked to delete", "Approved deletion of", "Restored", "Moved to Recycle Bin", "Deleted for good"]) {
+      await expect(log).toContainText(step);
+    }
   });
 
   test("an admin can open a cancelled order and delete it; nothing else can be deleted", async ({ page, browser }) => {
@@ -154,7 +245,7 @@ test.describe.serial("admin panel", () => {
     const orderId = shopper.url().match(/orders\/(\d+)/)![1];
 
     // While the order is still open, the admin gets no delete button
-    await signIn(page, ADMIN, "/admin");
+    await signInAdmin(page, ADMIN);
     await page.goto(`/admin/orders/${orderId}`);
     await expect(page.getByRole("heading", { name: "Items to pack" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Delete order" })).toHaveCount(0);
@@ -202,7 +293,7 @@ test.describe.serial("admin panel", () => {
   });
 
   test("orders can be filtered, and store settings are for admins", async ({ page }) => {
-    await signIn(page, ADMIN, "/admin");
+    await signInAdmin(page, ADMIN);
     await page.goto("/admin/orders?status=cancelled");
     await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Filter orders" }).getByRole("link", { name: "Cancelled" })).toHaveAttribute("aria-current", "page");

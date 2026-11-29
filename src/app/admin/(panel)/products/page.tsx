@@ -17,6 +17,7 @@ export default async function AdminProducts({ searchParams }: PageProps<"/admin/
   let request = supabase
     .from("products")
     .select("id, name, slug, size_label, mrp, price, stock, is_active, categories(name), brands(name), product_images(path, sort_order)")
+    .is("deleted_at", null) // binned products live in the Recycle Bin
     .order("is_active", { ascending: false })
     .order("category_id")
     .order("name")
@@ -26,7 +27,7 @@ export default async function AdminProducts({ searchParams }: PageProps<"/admin/
 
   const [{ data: products, error }, { data: categories }] = await Promise.all([
     request,
-    supabase.from("categories").select("id, name").order("sort_order").order("name"),
+    supabase.from("categories").select("id, name").is("deleted_at", null).order("sort_order").order("name"),
   ]);
 
   return (
@@ -37,12 +38,6 @@ export default async function AdminProducts({ searchParams }: PageProps<"/admin/
           Add a product
         </Link>
       </div>
-
-      {query.deleted === "1" && (
-        <p role="status" className="rounded-md bg-success-soft p-3 text-sm font-medium text-success">
-          Product deleted.
-        </p>
-      )}
 
       <form className="flex flex-wrap items-end gap-3 panel p-4" role="search">
         <div className="min-w-48 flex-1">

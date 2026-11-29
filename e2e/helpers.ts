@@ -17,6 +17,16 @@ function readAccounts(): Record<string, string> {
 const accounts = readAccounts();
 export const CUSTOMER = { email: accounts.customer, password: accounts.password };
 export const ADMIN = { email: accounts.admin, password: accounts.admin_password };
+export const STAFF = { email: accounts.staff, password: accounts.staff_password };
+
+/** Signs in on the admin panel's own sign-in page and waits for the dashboard. */
+export async function signInAdmin(page: Page, who: { email: string; password: string }) {
+  await page.goto("/admin/login");
+  await page.getByLabel("Email").fill(who.email);
+  await page.getByLabel("Password", { exact: true }).fill(who.password);
+  await page.getByRole("button", { name: "Sign in to admin" }).click();
+  await page.waitForURL("**/admin/dashboard");
+}
 
 /** Next.js keeps the previous page in the DOM (hidden) for instant back navigation; tests only want what is visible. */
 export const visible = (locator: Locator) => locator.filter({ visible: true });

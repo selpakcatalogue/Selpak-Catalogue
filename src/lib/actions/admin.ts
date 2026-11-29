@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import { getStaff, NOT_ALLOWED } from "@/lib/admin";
+import { getStaff, logAction, NOT_ALLOWED } from "@/lib/admin";
 import { CATALOG_TAG } from "@/lib/catalog";
 import { PRODUCT_IMAGES_BUCKET } from "@/lib/env";
 import { slugify } from "@/lib/format";
@@ -137,6 +137,7 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     }
   }
 
+  await logAction(supabase, id ? "updated" : "created", "product", productId, [values.name, values.size_label].filter(Boolean).join(", "));
   updateTag(CATALOG_TAG);
   if (!id) redirect(`/admin/products/${productId}?saved=1`);
   refresh();
@@ -156,19 +157,6 @@ export async function deleteProductImage(imageId: number): Promise<void> {
   refresh();
 }
 
-export async function deleteProduct(formData: FormData): Promise<void> {
-  const { supabase, role } = await getStaff();
-  const id = Number(formData.get("id"));
-  if (!role || !Number.isInteger(id)) return;
-  const { data: images } = await supabase.from("product_images").select("path").eq("product_id", id);
-  const { error } = await supabase.from("products").delete().eq("id", id);
-  if (error) redirect(`/admin/products/${id}?error=delete`);
-  const files = storagePaths((images ?? []).map((image) => image.path));
-  if (files.length) await supabase.storage.from(PRODUCT_IMAGES_BUCKET).remove(files);
-  updateTag(CATALOG_TAG);
-  redirect("/admin/products?deleted=1");
-}
-
 /** Quick stock / on-sale change from the product list. */
 export async function quickUpdateProduct(formData: FormData): Promise<void> {
   const { supabase, role } = await getStaff();
@@ -182,6 +170,7 @@ export async function quickUpdateProduct(formData: FormData): Promise<void> {
   if (formData.has("is_active")) patch.is_active = formData.get("is_active") === "true";
   if (Object.keys(patch).length === 0) return;
   await supabase.from("products").update(patch).eq("id", id);
+  await logAction(supabase, "updated", "product", id, Object.entries(patch).map(([k, v]) => `${k === "is_active" ? "on sale" : k}: ${v}`).join(", "));
   updateTag(CATALOG_TAG);
   refresh();
 }
@@ -223,27 +212,105 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
   if (stale.length) await supabase.storage.from(PRODUCT_IMAGES_BUCKET).remove(stale);
   updateTag(CATALOG_TAG);
   refresh();
+  await logAction(supabase, id ? "updated" : "created", "category", id, values.name);
   return { ok: true, message: id ? "Category saved." : "Category added. It now shows in the store menu." };
 }
 
-export async function deleteCategory(_prev: FormState, formData: FormData): Promise<FormState> {
+// ---------- deletion requests, approval and the recycle bin ----------
+// Nothing here deletes in one step. Staff ask, an admin decides, deleted items wait in the
+// Recycle Bin, and only an admin who types their password again can remove them for good.
+// The database functions do the work and record who did what.
+
+const ENTITIES = ["product", "category"] as const;
+type Entity = (typeof ENTITIES)[number];
+const entityOf = (value: FormDataEntryValue | null): Entity | null => ENTITIES.find((e) => e === value) ?? null;
+const customerFacing = (error: { code?: string; message: string }, fallback: string) => (error.code === "P0001" ? error.message : fallback);
+
+/** Staff: ask for a product or category to be deleted (it is hidden meanwhile). Admin: move it straight to the Recycle Bin. */
+export async function requestDeletion(_prev: FormState, formData: FormData): Promise<FormState> {
   const { supabase, role } = await getStaff();
   if (!role) return NOT_ALLOWED;
+  const entity = entityOf(formData.get("entity"));
   const id = Number(formData.get("id"));
-  if (!Number.isInteger(id)) return { ok: false, message: "Category not found." };
+  if (!entity || !Number.isInteger(id)) return { ok: false, message: "Not found." };
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 500);
+  if (role !== "admin" && reason.length < 3) return { ok: false, errors: { reason: "Tell the admin why this should be deleted." } };
 
-  const { count } = await supabase.from("products").select("id", { count: "exact", head: true }).eq("category_id", id);
-  if ((count ?? 0) > 0) {
-    return { ok: false, message: `This category still has ${count} ${count === 1 ? "product" : "products"}. Move or delete them first, or switch the category off.` };
-  }
-  const { data: category } = await supabase.from("categories").select("image_path").eq("id", id).maybeSingle();
-  const { error } = await supabase.from("categories").delete().eq("id", id);
-  if (error) return { ok: false, message: "Could not delete the category. Try again." };
-  const files = storagePaths([category?.image_path ?? null]);
-  if (files.length) await supabase.storage.from(PRODUCT_IMAGES_BUCKET).remove(files);
+  const { data: outcome, error } = await supabase.rpc("request_deletion", { p_entity: entity, p_id: id, p_reason: reason });
+  if (error) return { ok: false, message: customerFacing(error, "Could not send the request. Try again.") };
   updateTag(CATALOG_TAG);
   refresh();
-  return { ok: true, message: "Category deleted." };
+  return {
+    ok: true,
+    message:
+      outcome === "binned"
+        ? "Moved to the Recycle Bin. You can restore it from there."
+        : "Request sent. It is hidden from the store until an admin approves or rejects it.",
+  };
+}
+
+/** Admin: approve (to the Recycle Bin) or reject (shown again) a pending request. */
+export async function decideDeletion(formData: FormData): Promise<void> {
+  const { supabase, role } = await getStaff();
+  const id = Number(formData.get("request_id"));
+  if (role !== "admin" || !Number.isInteger(id)) return;
+  await supabase.rpc("decide_deletion", { p_request_id: id, p_approve: formData.get("decision") === "approve", p_note: String(formData.get("note") ?? "") });
+  updateTag(CATALOG_TAG);
+  refresh();
+}
+
+/** Admin: take a product or category out of the Recycle Bin. It comes back hidden. */
+export async function restoreFromBin(formData: FormData): Promise<void> {
+  const { supabase, role } = await getStaff();
+  const entity = entityOf(formData.get("entity"));
+  const id = Number(formData.get("id"));
+  if (role !== "admin" || !entity || !Number.isInteger(id)) return;
+  await supabase.rpc("restore_from_bin", { p_entity: entity, p_id: id });
+  updateTag(CATALOG_TAG);
+  refresh();
+}
+
+/** Checks the signed-in admin's password with a separate throw-away sign-in, so the session is not touched. */
+async function passwordProblem(supabase: Supabase, password: string): Promise<string | null> {
+  if (!password) return "Enter your password to delete for good.";
+  const { data: claims } = await supabase.auth.getClaims();
+  const email = typeof claims?.claims?.email === "string" ? claims.claims.email : null;
+  if (!email) return "Your session ended. Sign in again.";
+  const checker = createPublicClient();
+  const { error } = await checker.auth.signInWithPassword({ email, password });
+  if (error) return error.message.toLowerCase().includes("rate") || error.status === 429 ? "Too many tries. Wait a minute and try again." : "That password is not correct.";
+  await checker.auth.signOut({ scope: "local" });
+  return null;
+}
+
+/** Admin: remove a product or category in the Recycle Bin for good, after typing the password again. */
+export async function purgeFromBin(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, role } = await getStaff();
+  if (role !== "admin") return NOT_ALLOWED;
+  const entity = entityOf(formData.get("entity"));
+  const id = Number(formData.get("id"));
+  if (!entity || !Number.isInteger(id)) return { ok: false, message: "Not found." };
+  const problem = await passwordProblem(supabase, String(formData.get("password") ?? ""));
+  if (problem) return { ok: false, errors: { password: problem } };
+
+  if (entity === "product") {
+    const { data: images } = await supabase.from("product_images").select("path").eq("product_id", id);
+    const { data, error } = await supabase.from("products").delete().eq("id", id).not("deleted_at", "is", null).select("name");
+    if (error || !data?.length) return { ok: false, message: "Could not delete. It may have been restored already." };
+    const files = storagePaths((images ?? []).map((image) => image.path));
+    if (files.length) await supabase.storage.from(PRODUCT_IMAGES_BUCKET).remove(files);
+    await logAction(supabase, "deleted_forever", "product", id, data[0].name);
+  } else {
+    const { data: category } = await supabase.from("categories").select("image_path").eq("id", id).maybeSingle();
+    const { data, error } = await supabase.from("categories").delete().eq("id", id).not("deleted_at", "is", null).select("name");
+    if (error?.code === "23503") return { ok: false, message: "Products in the Recycle Bin still belong to this category. Delete them for good first." };
+    if (error || !data?.length) return { ok: false, message: "Could not delete. It may have been restored already." };
+    const files = storagePaths([category?.image_path ?? null]);
+    if (files.length) await supabase.storage.from(PRODUCT_IMAGES_BUCKET).remove(files);
+    await logAction(supabase, "deleted_forever", "category", id, data[0].name);
+  }
+  refresh();
+  return { ok: true, message: "Deleted for good." };
 }
 
 // ---------- home page shelves (collections) ----------
@@ -274,6 +341,7 @@ export async function saveCollection(_prev: FormState, formData: FormData): Prom
   }
   updateTag(CATALOG_TAG);
   refresh();
+  await logAction(supabase, id ? "updated" : "created", "home shelf", collectionId, parsed.data.title);
   return { ok: true, message: "Shelf saved. The home page is updated." };
 }
 
@@ -282,6 +350,7 @@ export async function deleteCollection(formData: FormData): Promise<void> {
   const id = Number(formData.get("id"));
   if (!role || !Number.isInteger(id)) return;
   await supabase.from("collections").delete().eq("id", id);
+  await logAction(supabase, "deleted", "home shelf", id, "home page shelf");
   updateTag(CATALOG_TAG);
   refresh();
 }
@@ -301,6 +370,7 @@ export async function adminSetOrderStatus(_prev: FormState, formData: FormData):
   if (error) return { ok: false, message: error.code === "P0001" ? error.message : "Could not update the order. Try again." };
   if (status === "cancelled") updateTag(CATALOG_TAG);
   refresh();
+  await logAction(supabase, "status_changed", "order", orderId, `to ${status}`);
   return { ok: true, message: "Order updated." };
 }
 
@@ -317,6 +387,7 @@ export async function adminSetTracking(_prev: FormState, formData: FormData): Pr
   });
   if (error) return { ok: false, message: error.code === "P0001" ? error.message : "Could not save the courier details. Try again." };
   refresh();
+  await logAction(supabase, "tracking_saved", "order", orderId, String(formData.get("courier") ?? ""));
   return { ok: true, message: "Courier details saved." };
 }
 
@@ -332,6 +403,7 @@ export async function trashOrder(formData: FormData): Promise<void> {
   if (role !== "admin" || !Number.isInteger(id)) redirect("/admin/orders");
   const { data: moved, error } = await supabase.rpc("trash_orders", { p_order_id: id });
   if (error || !moved) redirect(`/admin/orders/${id}?error=delete`);
+  await logAction(supabase, "moved_to_bin", "order", id, "cancelled order");
   redirect("/admin/orders/deleted?moved=1");
 }
 
@@ -341,6 +413,7 @@ export async function trashCancelledOrders(): Promise<FormState> {
   if (role !== "admin") return NOT_ALLOWED;
   const { data: moved, error } = await supabase.rpc("trash_orders", {});
   if (error) return { ok: false, message: "Could not move the orders. Try again." };
+  await logAction(supabase, "moved_to_bin", "order", null, `${moved ?? 0} cancelled orders`);
   refresh();
   const count = moved ?? 0;
   return {
@@ -355,6 +428,7 @@ export async function restoreOrder(formData: FormData): Promise<void> {
   const id = Number(formData.get("order_id"));
   if (role !== "admin" || !Number.isInteger(id)) return;
   await supabase.rpc("restore_order", { p_order_id: id });
+  await logAction(supabase, "restored", "order", id, "from Deleted orders");
   refresh();
 }
 
@@ -366,21 +440,8 @@ export async function purgeDeletedOrders(_prev: FormState, formData: FormData): 
   const { supabase, role } = await getStaff();
   if (role !== "admin") return NOT_ALLOWED;
 
-  const password = String(formData.get("password") ?? "");
-  if (!password) return { ok: false, errors: { password: "Enter your password to delete for good." } };
-
-  const { data: claims } = await supabase.auth.getClaims();
-  const email = typeof claims?.claims?.email === "string" ? claims.claims.email : null;
-  if (!email) return { ok: false, message: "Your session ended. Sign in again." };
-
-  // Check the password with a separate, throw-away sign-in so the current session is not touched.
-  const checker = createPublicClient();
-  const { error: wrong } = await checker.auth.signInWithPassword({ email, password });
-  if (wrong) {
-    const tooMany = wrong.message.toLowerCase().includes("rate") || wrong.status === 429;
-    return { ok: false, errors: { password: tooMany ? "Too many tries. Wait a minute and try again." : "That password is not correct." } };
-  }
-  await checker.auth.signOut({ scope: "local" });
+  const problem = await passwordProblem(supabase, String(formData.get("password") ?? ""));
+  if (problem) return { ok: false, errors: { password: problem } };
 
   const rawId = formData.get("order_id");
   const id = rawId === null || rawId === "" ? null : Number(rawId);
@@ -390,6 +451,7 @@ export async function purgeDeletedOrders(_prev: FormState, formData: FormData): 
   if (id !== null) request = request.eq("id", id);
   const { data, error } = await request.select("id");
   if (error) return { ok: false, message: "Could not delete. Try again." };
+  await logAction(supabase, "deleted_forever", "order", id, id === null ? `${data?.length ?? 0} orders from Deleted orders` : "order");
   refresh();
   const count = data?.length ?? 0;
   return { ok: true, message: count === 0 ? "Nothing was deleted." : `Deleted ${count} ${count === 1 ? "order" : "orders"} for good.` };
@@ -410,6 +472,7 @@ export async function deleteMessage(formData: FormData): Promise<void> {
   const id = Number(formData.get("id"));
   if (!role || !Number.isInteger(id)) return;
   await supabase.from("contact_messages").delete().eq("id", id);
+  await logAction(supabase, "deleted", "message", id, "contact message");
   refresh();
 }
 
@@ -443,6 +506,7 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
   if (error) return { ok: false, message: "Could not save the settings. Try again." };
   updateTag(CATALOG_TAG);
   refresh();
+  await logAction(supabase, "updated", "settings", null, "store settings");
   return { ok: true, message: "Settings saved. The store is updated." };
 }
 
@@ -460,5 +524,6 @@ export async function setUserRole(_prev: FormState, formData: FormData): Promise
       : await supabase.from("user_roles").delete().eq("user_id", targetId);
   if (error) return { ok: false, message: "Could not change the role. Try again." };
   refresh();
+  await logAction(supabase, "role_changed", "user", targetId, `to ${next === "admin" || next === "staff" ? next : "customer"}`);
   return { ok: true, message: "Role updated." };
 }

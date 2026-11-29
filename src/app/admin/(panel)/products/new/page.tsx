@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Add a product" };
 export default async function NewProductPage() {
   const { supabase } = await requireStaffPage();
   const [{ data: categories }, { data: brands }] = await Promise.all([
-    supabase.from("categories").select("id, name").order("sort_order").order("name"),
+    supabase.from("categories").select("id, name").is("deleted_at", null).order("sort_order").order("name"),
     supabase.from("brands").select("name").order("name"),
   ]);
 

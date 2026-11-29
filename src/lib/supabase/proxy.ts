@@ -28,10 +28,12 @@ export async function updateSession(request: NextRequest) {
   const signedIn = Boolean(data?.claims?.sub);
 
   const { pathname, search } = request.nextUrl;
-  const needsLogin = PROTECTED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const isAdminLogin = pathname === "/admin/login";
+  const needsLogin = !isAdminLogin && PROTECTED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   if (needsLogin && !signedIn) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
+    // The admin panel has its own sign-in page, separate from the shop's.
+    url.pathname = pathname === "/admin" || pathname.startsWith("/admin/") ? "/admin/login" : "/login";
     url.search = `?next=${encodeURIComponent(pathname + search)}`;
     const redirect = NextResponse.redirect(url);
     response.cookies.getAll().forEach((c) => redirect.cookies.set(c));

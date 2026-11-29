@@ -2,17 +2,23 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { CategoryForm } from "@/components/admin/category-form";
 import { requireStaffPage } from "@/lib/admin";
-import { imageUrl } from "@/lib/format";
+import { formatDateTime, imageUrl } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Categories" };
 
 export default async function AdminCategories() {
-  const { supabase } = await requireStaffPage();
-  const { data: categories } = await supabase
-    .from("categories")
-    .select("id, name, slug, description, image_path, sort_order, is_active, products(count)")
-    .order("sort_order")
-    .order("name");
+  const { supabase, role } = await requireStaffPage();
+  const [{ data: categories }, { data: pending }] = await Promise.all([
+    supabase
+      .from("categories")
+      .select("id, name, slug, description, image_path, sort_order, is_active, products(count)")
+      .is("deleted_at", null) // binned categories live in the Recycle Bin
+      .is("products.deleted_at", null)
+      .order("sort_order")
+      .order("name"),
+    supabase.from("deletion_requests").select("entity_id, requested_at").eq("entity_type", "category").eq("status", "pending"),
+  ]);
+  const pendingFor = new Map((pending ?? []).map((r) => [r.entity_id, formatDateTime(r.requested_at)]));
 
   const nextPosition = Math.max(0, ...(categories ?? []).map((c) => c.sort_order)) + 1;
 
@@ -46,13 +52,13 @@ export default async function AdminCategories() {
                         <span className="block font-semibold">{category.name}</span>
                         <span className="text-sm text-muted-foreground">
                           {count} {count === 1 ? "product" : "products"}
-                          {category.is_active ? "" : ", hidden from the store"}
+                          {pendingFor.has(category.id) ? ", deletion requested" : category.is_active ? "" : ", hidden from the store"}
                         </span>
                       </span>
                       <span className="text-sm font-semibold text-primary">Edit</span>
                     </summary>
                     <div className="mt-5 border-t pt-5">
-                      <CategoryForm category={{ id: category.id, name: category.name, description: category.description ?? "", sort_order: category.sort_order, is_active: category.is_active }} />
+                      <CategoryForm isAdmin={role === "admin"} pendingSince={pendingFor.get(category.id) ?? null} category={{ id: category.id, name: category.name, description: category.description ?? "", sort_order: category.sort_order, is_active: category.is_active }} />
                     </div>
                   </details>
                 </li>

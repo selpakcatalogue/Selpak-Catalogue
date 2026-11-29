@@ -56,6 +56,39 @@ export type Database = {
         }
         Relationships: []
       }
+      audit_logs: {
+        Row: {
+          action: string
+          actor_email: string | null
+          actor_id: string | null
+          created_at: string
+          entity_id: string | null
+          entity_type: string | null
+          id: number
+          summary: string | null
+        }
+        Insert: {
+          action: string
+          actor_email?: string | null
+          actor_id?: string | null
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: never
+          summary?: string | null
+        }
+        Update: {
+          action?: string
+          actor_email?: string | null
+          actor_id?: string | null
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: never
+          summary?: string | null
+        }
+        Relationships: []
+      }
       brands: {
         Row: {
           created_at: string
@@ -112,6 +145,8 @@ export type Database = {
       categories: {
         Row: {
           created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
           description: string | null
           id: number
           image_path: string | null
@@ -123,6 +158,8 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           description?: string | null
           id?: never
           image_path?: string | null
@@ -134,6 +171,8 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           description?: string | null
           id?: never
           image_path?: string | null
@@ -235,6 +274,51 @@ export type Database = {
           name?: string
           phone?: string
           topic?: string
+        }
+        Relationships: []
+      }
+      deletion_requests: {
+        Row: {
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          entity_id: number
+          entity_name: string
+          entity_type: Database["public"]["Enums"]["deletion_entity"]
+          id: number
+          reason: string | null
+          requested_at: string
+          requested_by: string | null
+          status: Database["public"]["Enums"]["request_status"]
+          was_active: boolean
+        }
+        Insert: {
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          entity_id: number
+          entity_name: string
+          entity_type: Database["public"]["Enums"]["deletion_entity"]
+          id?: never
+          reason?: string | null
+          requested_at?: string
+          requested_by?: string | null
+          status?: Database["public"]["Enums"]["request_status"]
+          was_active: boolean
+        }
+        Update: {
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          entity_id?: number
+          entity_name?: string
+          entity_type?: Database["public"]["Enums"]["deletion_entity"]
+          id?: never
+          reason?: string | null
+          requested_at?: string
+          requested_by?: string | null
+          status?: Database["public"]["Enums"]["request_status"]
+          was_active?: boolean
         }
         Relationships: []
       }
@@ -488,6 +572,8 @@ export type Database = {
           brand_id: number | null
           category_id: number
           created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
           description: string | null
           id: number
           is_active: boolean
@@ -507,6 +593,8 @@ export type Database = {
           brand_id?: number | null
           category_id: number
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           description?: string | null
           id?: never
           is_active?: boolean
@@ -526,6 +614,8 @@ export type Database = {
           brand_id?: number | null
           category_id?: number
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           description?: string | null
           id?: never
           is_active?: boolean
@@ -689,6 +779,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      decide_deletion: {
+        Args: { p_approve: boolean; p_note?: string; p_request_id: number }
+        Returns: undefined
+      }
+      log_admin_action: {
+        Args: {
+          p_action: string
+          p_entity: string
+          p_entity_id: string
+          p_summary: string
+        }
+        Returns: undefined
+      }
       my_role: { Args: never; Returns: Database["public"]["Enums"]["app_role"] }
       pay_order_test: {
         Args: { p_order_id: number; p_success: boolean }
@@ -712,6 +815,21 @@ export type Database = {
         }
         Returns: number
       }
+      request_deletion: {
+        Args: {
+          p_entity: Database["public"]["Enums"]["deletion_entity"]
+          p_id: number
+          p_reason?: string
+        }
+        Returns: string
+      }
+      restore_from_bin: {
+        Args: {
+          p_entity: Database["public"]["Enums"]["deletion_entity"]
+          p_id: number
+        }
+        Returns: undefined
+      }
       restore_order: { Args: { p_order_id: number }; Returns: number }
       set_order_status: {
         Args: {
@@ -734,6 +852,7 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "staff"
+      deletion_entity: "product" | "category"
       order_status:
         | "pending"
         | "confirmed"
@@ -743,6 +862,7 @@ export type Database = {
         | "cancelled"
       payment_method: "cod" | "online"
       payment_status: "unpaid" | "paid" | "failed" | "refunded"
+      request_status: "pending" | "approved" | "rejected"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -871,6 +991,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "staff"],
+      deletion_entity: ["product", "category"],
       order_status: [
         "pending",
         "confirmed",
@@ -881,6 +1002,7 @@ export const Constants = {
       ],
       payment_method: ["cod", "online"],
       payment_status: ["unpaid", "paid", "failed", "refunded"],
+      request_status: ["pending", "approved", "rejected"],
     },
   },
 } as const
