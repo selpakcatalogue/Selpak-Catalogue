@@ -54,6 +54,20 @@ export async function emptyCart(page: Page) {
   await expect(empty).toBeVisible();
 }
 
+/** On the checkout page: makes sure the customer has a delivery address, adding one through the form if needed. */
+export async function ensureAddress(page: Page) {
+  await expect(page.getByRole("heading", { name: "1. Delivery address" })).toBeVisible();
+  if ((await page.getByRole("radio", { name: /Mobile:/ }).count()) > 0) return;
+  await visible(page.getByLabel("Full name")).fill("Test Customer");
+  await visible(page.getByLabel("Mobile number")).fill("9876543210");
+  await visible(page.getByLabel("House number and street")).fill("12 Shanti Nagar, MG Road");
+  await visible(page.getByLabel("City")).fill("Pune");
+  await visible(page.getByLabel("PIN code")).fill("411001");
+  await visible(page.getByLabel("State")).selectOption("Maharashtra");
+  await visible(page.getByRole("button", { name: "Save address" })).click();
+  await expect(page.getByRole("radio", { name: /Test Customer/ }).first()).toBeVisible();
+}
+
 export async function cartCount(page: Page): Promise<number> {
   const label = await page.getByRole("link", { name: /^Cart,/ }).getAttribute("aria-label");
   return Number(label?.match(/(\d+)/)?.[1] ?? 0);

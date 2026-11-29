@@ -3,15 +3,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OrderStatusForm, TrackingForm } from "@/components/admin/order-actions";
+import { ConfirmSubmit } from "@/components/admin/ui";
+import { deleteOrder } from "@/lib/actions/admin";
 import { requireStaffPage } from "@/lib/admin";
 import { formatDateTime, formatPrice, imageUrl } from "@/lib/format";
 import { ORDER_STATUS_LABEL, paymentLabel, statusTone } from "@/lib/orders";
 
 export const metadata: Metadata = { title: "Order" };
 
-export default async function AdminOrder({ params }: PageProps<"/admin/orders/[id]">) {
-  const { supabase } = await requireStaffPage();
-  const { id } = await params;
+export default async function AdminOrder({ params, searchParams }: PageProps<"/admin/orders/[id]">) {
+  const { supabase, role } = await requireStaffPage();
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   const orderId = Number(id);
   if (!Number.isInteger(orderId)) notFound();
 
@@ -146,6 +148,23 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
             </h2>
             <TrackingForm orderId={order.id} courier={order.courier ?? ""} trackingNumber={order.tracking_number ?? ""} trackingUrl={order.tracking_url ?? ""} />
           </section>
+          {role === "admin" && order.status === "cancelled" && (
+            <section className="panel p-5" aria-labelledby="order-delete">
+              <h2 id="order-delete" className="mb-2 text-lg font-bold">
+                Delete this order
+              </h2>
+              <p className="mb-3 text-sm text-muted-foreground">Only cancelled orders can be deleted. Use this for test orders; keep real ones for your records.</p>
+              {query.error === "delete" && (
+                <p role="alert" className="mb-3 rounded-md bg-destructive-soft p-3 text-sm font-medium text-destructive">
+                  Could not delete the order. Try again.
+                </p>
+              )}
+              <form action={deleteOrder}>
+                <input type="hidden" name="order_id" value={order.id} />
+                <ConfirmSubmit label="Delete order" question="Delete this order for good?" confirmLabel="Yes, delete it" />
+              </form>
+            </section>
+          )}
         </div>
       </div>
     </div>

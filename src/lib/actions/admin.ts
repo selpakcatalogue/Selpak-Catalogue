@@ -319,6 +319,30 @@ export async function adminSetTracking(_prev: FormState, formData: FormData): Pr
   return { ok: true, message: "Courier details saved." };
 }
 
+/**
+ * Removes one cancelled order for good. Admins only, and the database refuses anything that is
+ * not cancelled, so a real sale can never be wiped out from here.
+ */
+export async function deleteOrder(formData: FormData): Promise<void> {
+  const { supabase, role } = await getStaff();
+  const id = Number(formData.get("order_id"));
+  if (role !== "admin" || !Number.isInteger(id)) redirect("/admin/orders");
+  const { data, error } = await supabase.from("orders").delete().eq("id", id).eq("status", "cancelled").select("id");
+  if (error || (data ?? []).length === 0) redirect(`/admin/orders/${id}?error=delete`);
+  redirect("/admin/orders?status=cancelled&deleted=1");
+}
+
+/** Removes every cancelled order in one go, for clearing out test orders. Admins only. */
+export async function deleteCancelledOrders(): Promise<FormState> {
+  const { supabase, role } = await getStaff();
+  if (role !== "admin") return NOT_ALLOWED;
+  const { data, error } = await supabase.from("orders").delete().eq("status", "cancelled").select("id");
+  if (error) return { ok: false, message: "Could not delete the cancelled orders. Try again." };
+  refresh();
+  const count = data?.length ?? 0;
+  return { ok: true, message: count === 0 ? "There were no cancelled orders to delete." : `Deleted ${count} cancelled ${count === 1 ? "order" : "orders"}.` };
+}
+
 // ---------- messages from the Contact page ----------
 
 export async function setMessageRead(formData: FormData): Promise<void> {

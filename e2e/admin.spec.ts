@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { ADMIN, CUSTOMER, signIn, visible, watchConsole } from "./helpers";
+import { ADMIN, CUSTOMER, emptyCart, ensureAddress, signIn, visible, watchConsole } from "./helpers";
 
 const stamp = Date.now().toString().slice(-6);
 const CATEGORY = `Test Aisle ${stamp}`;
@@ -136,13 +136,50 @@ test.describe.serial("admin panel", () => {
     await expect(row.getByText(/This category still has \d+ products/)).toBeVisible();
   });
 
-  test("orders can be filtered and opened, and store settings are for admins", async ({ page }) => {
+  test("an admin can open a cancelled order and delete it; nothing else can be deleted", async ({ page, browser }) => {
+    // A customer places an order and cancels it
+    const shopper = await (await browser.newContext()).newPage();
+    await signIn(shopper, CUSTOMER);
+    await emptyCart(shopper);
+    await shopper.goto("/product/nap-dinner-50");
+    await shopper.getByRole("button", { name: /^Add .* to cart$/ }).first().click();
+    await expect(shopper.getByText(/^Added to cart/)).toBeVisible();
+    await shopper.goto("/cart");
+    await shopper.getByRole("link", { name: "Go to checkout" }).click();
+    await shopper.waitForURL("**/checkout");
+    await ensureAddress(shopper);
+    await shopper.getByRole("radio", { name: /Cash on delivery/ }).check();
+    await shopper.getByRole("button", { name: /Place order for/ }).click();
+    await shopper.waitForURL(/\/account\/orders\/\d+\?placed=1/);
+    const orderId = shopper.url().match(/orders\/(\d+)/)![1];
+
+    // While the order is still open, the admin gets no delete button
+    await signIn(page, ADMIN, "/admin");
+    await page.goto(`/admin/orders/${orderId}`);
+    await expect(page.getByRole("heading", { name: "Items to pack" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Delete order" })).toHaveCount(0);
+
+    await shopper.getByRole("button", { name: "Cancel order" }).click();
+    await shopper.getByRole("button", { name: "Yes, cancel order" }).click();
+    await expect(shopper.getByText("Cancelled", { exact: true }).first()).toBeVisible();
+    await shopper.context().close();
+
+    // Once it is cancelled, the admin can remove it
+    await page.goto(`/admin/orders/${orderId}`);
+    await expect(page.getByText(/can no longer be changed/)).toBeVisible();
+    await page.getByRole("button", { name: "Delete order" }).click();
+    await page.getByRole("button", { name: "Yes, delete it" }).click();
+    await page.waitForURL(/\/admin\/orders\?status=cancelled&deleted=1/);
+    await expect(page.getByText("Order deleted.")).toBeVisible();
+    await page.goto(`/admin/orders/${orderId}`);
+    await expect(page.getByRole("heading", { name: "This page is not on our shelves" })).toBeVisible();
+  });
+
+  test("orders can be filtered, and store settings are for admins", async ({ page }) => {
     await signIn(page, ADMIN, "/admin");
     await page.goto("/admin/orders?status=cancelled");
     await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
-    await visible(page.locator("tbody a")).first().click();
-    await expect(page.getByRole("heading", { name: "Items to pack" })).toBeVisible();
-    await expect(page.getByText(/can no longer be changed/)).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Filter orders" }).getByRole("link", { name: "Cancelled" })).toHaveAttribute("aria-current", "page");
 
     await page.goto("/admin/settings");
     await expect(page.getByLabel("Store name")).toHaveValue(/.+/);

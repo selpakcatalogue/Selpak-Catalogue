@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DeleteCancelledOrders } from "@/components/admin/delete-cancelled-orders";
 import { requireStaffPage } from "@/lib/admin";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { ORDER_STATUS_LABEL, paymentLabel, statusTone } from "@/lib/orders";
@@ -16,7 +17,7 @@ const FILTERS: { value: string; label: string; statuses: OrderStatus[] | null }[
 ];
 
 export default async function AdminOrders({ searchParams }: PageProps<"/admin/orders">) {
-  const { supabase } = await requireStaffPage();
+  const { supabase, role } = await requireStaffPage();
   const query = await searchParams;
   const active = FILTERS.find((f) => f.value === query.status) ?? FILTERS[0];
 
@@ -44,6 +45,13 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
           </Link>
         ))}
       </nav>
+
+      {query.deleted === "1" && (
+        <p role="status" className="rounded-md bg-success-soft p-3 text-sm font-medium text-success">
+          Order deleted.
+        </p>
+      )}
+      {role === "admin" && active.value === "cancelled" && (orders ?? []).length > 0 && <DeleteCancelledOrders count={(orders ?? []).length} />}
 
       {error ? (
         <p role="alert" className="rounded-md bg-destructive-soft p-3 text-sm font-medium text-destructive">

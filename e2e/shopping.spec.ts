@@ -1,19 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { CUSTOMER, emptyCart, expectCartCount, signIn, visible, watchConsole } from "./helpers";
-
-/** Makes sure the test customer has a delivery address, adding one through the checkout form if needed. */
-async function ensureAddress(page: Page) {
-  await expect(page.getByRole("heading", { name: "1. Delivery address" })).toBeVisible();
-  if ((await page.getByRole("radio", { name: /Mobile:/ }).count()) > 0) return;
-  await visible(page.getByLabel("Full name")).fill("Test Customer");
-  await visible(page.getByLabel("Mobile number")).fill("9876543210");
-  await visible(page.getByLabel("House number and street")).fill("12 Shanti Nagar, MG Road");
-  await visible(page.getByLabel("City")).fill("Pune");
-  await visible(page.getByLabel("PIN code")).fill("411001");
-  await visible(page.getByLabel("State")).selectOption("Maharashtra");
-  await visible(page.getByRole("button", { name: "Save address" })).click();
-  await expect(page.getByRole("radio", { name: /Test Customer/ }).first()).toBeVisible();
-}
+import { expect, test } from "@playwright/test";
+import { CUSTOMER, emptyCart, ensureAddress, expectCartCount, signIn, visible, watchConsole } from "./helpers";
 
 test.describe.serial("shopping", () => {
   test.beforeAll(async ({ browser }) => {
