@@ -26,6 +26,9 @@ Storage) and Playwright. Designed to be hosted on Vercel.
 - Products: add, edit, hide, delete, several photos, MRP and selling price, stock, offer label
 - Categories and home page shelves
 - Orders: status changes, notes, courier and tracking link
+- Deleted orders: a cancelled order that is deleted goes to a bin, can be put back, and is only
+  removed for good after the admin types their password
+- Google sign-in button, shown automatically once Google is enabled in Supabase
 - Customers, and who is staff or admin
 - Messages sent from the Contact page
 - Store settings: name, seller, home page text, delivery charge, payment options
@@ -71,7 +74,7 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 npm run typecheck   # TypeScript
 npm run lint        # ESLint
 npm run build       # production build
-npm run test:e2e    # 21 browser tests against a production build
+npm run test:e2e    # 22 browser tests against a production build
 ```
 
 The browser tests sign in with two test accounts. Put their logins in `.test-accounts.local`
