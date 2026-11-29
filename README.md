@@ -12,8 +12,14 @@ Storage) and Playwright. Designed to be hosted on Vercel.
 **Shoppers**
 
 - Home page with categories and product shelves chosen by the admin
-- All products, category pages, search, filters (category, brand, price, in stock) and sorting
-- Product page with photos, MRP, selling price, discount and stock
+- All products, category pages with subcategories, filters (category, brand, price, in stock) and sorting
+- Search box that suggests categories and products while typing
+- "All categories" menu on computers; an All categories page and a five-button bar (Home, Categories,
+  Wishlist, Cart, Account) on phones
+- Product page with photos (zoom on a computer, full-screen viewer with swipe), MRP, selling price,
+  discount and stock
+- Recently viewed products (kept only in the shopper's browser)
+- Optional announcement line at the top of every page, set in Store settings
 - Cart (kept in the browser for guests, in the account after sign-in) and wishlist
 - Register, sign in, profile and delivery addresses
 - Checkout with cash on delivery or online payment in **test mode**
@@ -30,7 +36,7 @@ Storage) and Playwright. Designed to be hosted on Vercel.
   moves the item to the **Recycle Bin**, where it can be restored; removing it for good needs the
   admin's password again
 - Activity log: who changed what and when (admins only)
-- Categories and home page shelves
+- Categories and subcategories (one level: a category can be placed under a main category), home page shelves
 - Orders: status changes, notes, courier and tracking link
 - Deleted orders: a cancelled order that is deleted goes to a bin, can be put back, and is only
   removed for good after the admin types their password
