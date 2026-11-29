@@ -198,6 +198,94 @@ export async function quickUpdateProduct(formData: FormData): Promise<void> {
   refresh();
 }
 
+/** Inventory: add stock that has arrived to what is already there. */
+export async function addStock(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, role } = await getStaff();
+  if (!role) return NOT_ALLOWED;
+  const id = Number(formData.get("id"));
+  const amount = Number(formData.get("amount"));
+  if (!Number.isInteger(id)) return { ok: false, message: "Product not found." };
+  if (!Number.isInteger(amount) || amount < 1 || amount > 100000) return { ok: false, message: "Enter how many arrived, from 1." };
+  const { data: stock, error } = await supabase.rpc("add_stock", { p_product_id: id, p_amount: amount });
+  if (error) return { ok: false, message: error.code === "P0001" ? error.message : "Could not add the stock. Try again." };
+  updateTag(CATALOG_TAG);
+  refresh();
+  return { ok: true, message: `Added ${amount}. Stock is now ${stock}.` };
+}
+
+// ---------- many products at once (Products page) ----------
+
+const BULK_LIMIT = 100;
+const productsWord = (n: number) => `${n} ${n === 1 ? "product" : "products"}`;
+
+/**
+ * Applies one change to every ticked product: put on sale, hide, set stock, move to a category,
+ * or delete (admin: to the Recycle Bin; staff: a request with a reason, as for a single product).
+ */
+export async function bulkProducts(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, role } = await getStaff();
+  if (!role) return NOT_ALLOWED;
+
+  const ids = [...new Set(formData.getAll("ids").map(Number))].filter((n) => Number.isInteger(n) && n > 0);
+  if (ids.length === 0) return { ok: false, message: "Tick at least one product first." };
+  if (ids.length > BULK_LIMIT) return { ok: false, message: `You can change up to ${BULK_LIMIT} products at once.` };
+  const action = String(formData.get("bulk_action") ?? "");
+  const n = productsWord(ids.length);
+
+  const { data: named } = await supabase.from("products").select("name, size_label").in("id", ids);
+  const names = (named ?? []).map((p) => [p.name, p.size_label].filter(Boolean).join(", ")).join("; ").slice(0, 400);
+  const failed: FormState = { ok: false, message: "Could not change the products. Try again." };
+
+  let message: string;
+  if (action === "show" || action === "hide") {
+    const { error } = await supabase.from("products").update({ is_active: action === "show" }).in("id", ids).is("deleted_at", null);
+    if (error) return failed;
+    message = action === "show" ? `${n} put on sale.` : `${n} hidden from the store.`;
+    await logAction(supabase, "updated", "product", null, `${action === "show" ? "Put on sale" : "Hid"} ${n}: ${names}`);
+  } else if (action === "stock") {
+    const stock = Number(formData.get("bulk_stock"));
+    if (!Number.isInteger(stock) || stock < 0 || stock > 100000) {
+      return { ok: false, message: "Enter the new stock as a whole number from 0.", errors: { bulk_stock: "Enter a whole number from 0." } };
+    }
+    const { error } = await supabase.from("products").update({ stock }).in("id", ids).is("deleted_at", null);
+    if (error) return failed;
+    message = `Stock set to ${stock} for ${n}.`;
+    await logAction(supabase, "updated", "product", null, `Stock set to ${stock} for ${n}: ${names}`);
+  } else if (action === "category") {
+    const categoryId = Number(formData.get("bulk_category"));
+    const { data: category } = Number.isInteger(categoryId)
+      ? await supabase.from("categories").select("name").eq("id", categoryId).is("deleted_at", null).maybeSingle()
+      : { data: null };
+    if (!category) return { ok: false, message: "Choose the category to move them to.", errors: { bulk_category: "Choose a category." } };
+    const { error } = await supabase.from("products").update({ category_id: categoryId }).in("id", ids).is("deleted_at", null);
+    if (error) return failed;
+    // Other sizes always share their main product's category (database rule), so they follow it.
+    message = `${n} moved to ${category.name}. Other sizes of a product always stay with its main size.`;
+    await logAction(supabase, "updated", "product", null, `Moved ${n} to ${category.name}: ${names}`);
+  } else if (action === "delete") {
+    const reason = String(formData.get("bulk_reason") ?? "").trim().slice(0, 500);
+    if (role !== "admin" && reason.length < 3) return { ok: false, message: "Tell the admin why these should be deleted.", errors: { bulk_reason: "Tell the admin why these should be deleted." } };
+    let done = 0;
+    const problems = new Set<string>();
+    for (const id of ids) {
+      const { error } = await supabase.rpc("request_deletion", { p_entity: "product", p_id: id, p_reason: reason });
+      if (error) problems.add(customerFacing(error, "Some could not be changed."));
+      else done += 1;
+    }
+    message =
+      role === "admin"
+        ? `${productsWord(done)} moved to the Recycle Bin.`
+        : `Deletion requested for ${productsWord(done)}. They are hidden until an admin decides.`;
+    if (problems.size > 0) message += ` ${productsWord(ids.length - done)} skipped: ${[...problems].join(" ")}`;
+  } else {
+    return { ok: false, message: "Choose what to do with the ticked products.", errors: { bulk_action: "Choose an action." } };
+  }
+
+  updateTag(CATALOG_TAG);
+  refresh();
+  return { ok: true, message };
+}
+
 // ---------- categories ----------
 
 export async function saveCategory(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -566,6 +654,7 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
       announcement_link: v.announcement && v.announcement_link ? v.announcement_link : null,
       shipping_fee: v.shipping_fee,
       free_shipping_min: v.free_shipping_min,
+      low_stock_threshold: v.low_stock_threshold,
       cod_enabled: v.cod_enabled,
       online_payment_enabled: v.online_payment_enabled,
       payment_test_mode: v.payment_test_mode,

@@ -248,6 +248,95 @@ test.describe.serial("admin panel", () => {
     }
   });
 
+  test("the products list has filters, pages and changes to many at once, and Inventory adds stock", async ({ page }) => {
+    const CAT = `Test Bulk Aisle ${stamp}`;
+    const ITEMS = [`Test Bulk Item A ${stamp}`, `Test Bulk Item B ${stamp}`];
+    const row = (name: string) => visible(page.locator("tr", { hasText: name }));
+
+    await signInAdmin(page, ADMIN);
+
+    // Pages: the full list is longer than one page
+    await page.goto(adminUrl("/admin/products"));
+    const pages = page.getByRole("navigation", { name: "Pages of products" });
+    await expect(pages.getByText(/^Page 1 of \d+$/)).toBeVisible();
+    await pages.getByRole("link", { name: "Next" }).click();
+    await expect(pages.getByText(/^Page 2 of \d+$/)).toBeVisible();
+
+    // Two products in a new category: one sold out, one with plenty
+    await page.goto(adminUrl("/admin/categories"));
+    const newCategory = page.locator('section[aria-labelledby="new-category"]');
+    await newCategory.getByLabel("Category name").fill(CAT);
+    await newCategory.getByRole("button", { name: "Add category" }).click();
+    await expect(page.locator("summary", { hasText: CAT })).toBeVisible();
+    for (const [name, stock] of [[ITEMS[0], "0"], [ITEMS[1], "900"]]) {
+      await page.goto(adminUrl("/admin/products/new"));
+      await page.getByLabel("Product name").fill(name);
+      await page.getByLabel("Category").selectOption({ label: CAT });
+      await page.getByLabel("MRP (₹)").fill("50");
+      await page.getByLabel("Selling price (₹)").fill("40");
+      await page.getByRole("spinbutton", { name: "Stock" }).fill(stock);
+      await page.getByRole("button", { name: "Add product" }).click();
+      await page.waitForURL(/\/admin\/products\/\d+\?saved=1/);
+    }
+
+    // Search and filters
+    await page.goto(adminUrl(`/admin/products?q=${stamp}`));
+    await expect(row(ITEMS[0])).toHaveCount(1);
+    await expect(row(ITEMS[1])).toHaveCount(1);
+    await page.getByLabel("Show", { exact: true }).selectOption("out");
+    await page.getByRole("button", { name: "Show", exact: true }).click();
+    await page.waitForURL(/status=out/);
+    await expect(row(ITEMS[0])).toHaveCount(1);
+    await expect(row(ITEMS[1])).toHaveCount(0);
+
+    // Tick both and hide them, then give both the same stock
+    await page.goto(adminUrl(`/admin/products?q=${stamp}`));
+    const bulk = page.getByRole("form", { name: "Change many products at once" });
+    for (const name of ITEMS) await row(name).getByRole("checkbox", { name: new RegExp(`^Tick ${name}`) }).check();
+    await expect(bulk.getByText("2 products ticked")).toBeVisible();
+    await bulk.getByLabel("With the ticked products").selectOption("hide");
+    await bulk.getByRole("button", { name: "Apply to 2 products" }).click();
+    await expect(bulk.getByText("2 products hidden from the store.")).toBeVisible();
+    for (const name of ITEMS) await expect(row(name).getByRole("button", { name: /hidden, put on sale/ })).toBeVisible();
+
+    await bulk.getByLabel("Select all on this page").check();
+    await bulk.getByLabel("With the ticked products").selectOption("stock");
+    await bulk.getByLabel("New stock").fill("0");
+    await bulk.getByRole("button", { name: /^Apply to \d+ products$/ }).click();
+    await expect(bulk.getByText(/^Stock set to 0 for \d+ products\.$/)).toBeVisible();
+    for (const name of ITEMS) await expect(row(name).getByRole("spinbutton")).toHaveValue("0");
+
+    // Inventory: both are out of stock; adding what arrived takes one off the list
+    await page.goto(adminUrl("/admin/inventory?view=out"));
+    await expect(row(ITEMS[0])).toHaveCount(1);
+    await row(ITEMS[0]).getByLabel(`How many ${ITEMS[0]} arrived`).fill("12");
+    await row(ITEMS[0]).getByRole("button", { name: /^Add/ }).click();
+    await expect(row(ITEMS[0])).toHaveCount(0);
+    await page.goto(adminUrl(`/admin/products?q=${encodeURIComponent(ITEMS[0])}`));
+    await expect(row(ITEMS[0]).getByRole("spinbutton")).toHaveValue("12");
+
+    // Delete both at once (to the Recycle Bin), then the category, and remove all three for good
+    await page.goto(adminUrl(`/admin/products?q=${stamp}`));
+    await bulk.getByLabel("Select all on this page").check();
+    await bulk.getByLabel("With the ticked products").selectOption("delete");
+    await bulk.getByRole("button", { name: /^Apply to \d+ products$/ }).click();
+    await expect(bulk.getByText(/^2 products moved to the Recycle Bin\./)).toBeVisible();
+    await page.goto(adminUrl("/admin/categories"));
+    const categoryRow = visible(page.locator("li", { has: page.locator("summary", { hasText: CAT }) }));
+    await categoryRow.locator("summary").click();
+    await categoryRow.getByRole("button", { name: "Delete category" }).click();
+    await categoryRow.getByRole("button", { name: "Move to Recycle Bin" }).click();
+    await expect(categoryRow).toHaveCount(0);
+    await page.goto(adminUrl("/admin/recycle-bin"));
+    for (const label of [...ITEMS, CAT]) {
+      const item = visible(page.locator("li", { hasText: label }));
+      await item.getByRole("button", { name: /^Delete for good/ }).click();
+      await item.getByLabel("Type your admin password to confirm").fill(ADMIN.password);
+      await item.getByRole("button", { name: "Delete for good" }).click();
+      await expect(page.locator("li", { hasText: label })).toHaveCount(0);
+    }
+  });
+
   test("staff can only ask to delete; the admin approves, restores, and deletes for good with the password", async ({ page, browser }) => {
     const name = `Approval Test Product ${stamp}`;
 

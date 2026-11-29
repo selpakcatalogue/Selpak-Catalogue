@@ -62,7 +62,7 @@ export async function getSettings(): Promise<StoreSettings> {
   const { data, error } = await createPublicClient()
     .from("store_settings")
     .select(
-      "store_name, tagline, hero_title, hero_subtitle, hero_image_path, support_phone, support_email, seller_name, seller_city, announcement, announcement_link, shipping_fee, free_shipping_min, cod_enabled, online_payment_enabled, payment_test_mode",
+      "store_name, tagline, hero_title, hero_subtitle, hero_image_path, support_phone, support_email, seller_name, seller_city, announcement, announcement_link, shipping_fee, free_shipping_min, low_stock_threshold, cod_enabled, online_payment_enabled, payment_test_mode",
     )
     .single();
   if (error) throw new Error(`Could not load store settings: ${error.message}`);

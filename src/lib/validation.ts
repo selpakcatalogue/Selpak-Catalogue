@@ -146,6 +146,11 @@ export const settingsSchema = z.object({
     .default(""),
   shipping_fee: z.coerce.number({ error: "Enter the delivery charge as a number." }).min(0, "Delivery charge cannot be less than 0.").max(9999, "That amount is too large."),
   free_shipping_min: z.coerce.number({ error: "Enter the amount as a number." }).min(0, "This cannot be less than 0.").max(999999, "That amount is too large."),
+  low_stock_threshold: z.coerce
+    .number({ error: "Enter a whole number." })
+    .int("Enter a whole number.")
+    .min(0, "This cannot be less than 0.")
+    .max(10000, "That number is too large."),
   cod_enabled: checkbox,
   online_payment_enabled: checkbox,
   payment_test_mode: checkbox,

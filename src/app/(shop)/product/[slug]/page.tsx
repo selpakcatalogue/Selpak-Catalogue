@@ -44,7 +44,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
   const parentId = categories.find((c) => c.slug === product.category.slug)?.parent_id;
   const mainCategory = parentId ? categories.find((c) => c.id === parentId) : undefined;
   const title = productTitle(product.name, product.size_label);
-  const lowStock = product.stock > 0 && product.stock <= 5;
+  const lowStock = product.stock > 0 && product.stock <= settings.low_stock_threshold;
 
   const absolute = (path: string) => (path.startsWith("http") ? path : `${SITE_URL}${path}`);
   const jsonLd = {

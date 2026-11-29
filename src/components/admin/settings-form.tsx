@@ -42,6 +42,25 @@ export function SettingsForm({ settings }: { settings: StoreSettings }) {
         <Field name="free_shipping_min" label="Free delivery above (₹)" state={state} defaultValue={settings.free_shipping_min} type="number" inputMode="decimal" min={0} step="0.01" required hint="Use 0 to always charge for delivery." />
       </section>
 
+      <section className="grid gap-4 panel p-5 sm:grid-cols-2" aria-labelledby="settings-stock">
+        <h2 id="settings-stock" className="text-lg font-bold sm:col-span-2">
+          Stock
+        </h2>
+        <Field
+          name="low_stock_threshold"
+          label="Running low at"
+          state={state}
+          defaultValue={settings.low_stock_threshold}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={10000}
+          step={1}
+          required
+          hint="A product with this many or fewer left shows on the Dashboard and Inventory, and shoppers see “Only N left”. Use 0 to warn only when it is sold out."
+        />
+      </section>
+
       <section className="space-y-4 panel p-5" aria-labelledby="settings-payment">
         <h2 id="settings-payment" className="text-lg font-bold">
           Payment

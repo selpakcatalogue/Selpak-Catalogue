@@ -3,13 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, ChevronDown, ClipboardCheck, FolderTree, History, LayoutDashboard, LayoutList, Mail, Menu, Receipt, Settings, TicketPercent, Trash2, Users } from "lucide-react";
+import { Boxes, ChevronDown, PackageCheck, ClipboardCheck, FolderTree, History, LayoutDashboard, LayoutList, Mail, Menu, Receipt, Settings, TicketPercent, Trash2, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard, adminOnly: false },
   { href: "/admin/orders", label: "Orders", icon: Receipt, adminOnly: false },
   { href: "/admin/products", label: "Products", icon: Boxes, adminOnly: false },
+  { href: "/admin/inventory", label: "Inventory", icon: PackageCheck, adminOnly: false },
   { href: "/admin/categories", label: "Categories", icon: FolderTree, adminOnly: false },
   { href: "/admin/collections", label: "Home page shelves", icon: LayoutList, adminOnly: false },
   { href: "/admin/customers", label: "Customers", icon: Users, adminOnly: false },

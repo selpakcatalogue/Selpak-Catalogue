@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { requireStaffPage } from "@/lib/admin";
+import { getSettings } from "@/lib/catalog";
 import { daysAgoIso, formatDateTime, formatPrice } from "@/lib/format";
 import { ORDER_STATUS_LABEL, statusTone } from "@/lib/orders";
-
-const LOW_STOCK = 5;
 
 export default async function AdminDashboard({ searchParams }: PageProps<"/admin/dashboard">) {
   const { supabase } = await requireStaffPage();
   const query = await searchParams;
 
   const since = daysAgoIso(30);
+  // The owner sets this in Store settings.
+  const LOW_STOCK = (await getSettings()).low_stock_threshold;
   const [open, recentSales, products, lowStock, latest] = await Promise.all([
     supabase.from("orders").select("id", { count: "exact", head: true }).in("status", ["pending", "confirmed", "packed"]),
     supabase.from("orders").select("total").neq("status", "cancelled").gte("created_at", since),
@@ -82,9 +83,14 @@ export default async function AdminDashboard({ searchParams }: PageProps<"/admin
         </section>
 
         <section className="panel p-5" aria-labelledby="low-stock">
-          <h2 id="low-stock" className="mb-3 text-lg font-bold">
-            Running low ({LOW_STOCK} or fewer)
-          </h2>
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 id="low-stock" className="text-lg font-bold">
+              Running low ({LOW_STOCK} or fewer)
+            </h2>
+            <Link href="/admin/inventory" className="shrink-0 text-sm font-semibold text-primary hover:underline">
+              Inventory
+            </Link>
+          </div>
           {(lowStock.data ?? []).length === 0 ? (
             <p className="text-sm text-muted-foreground">Every product has enough stock.</p>
           ) : (

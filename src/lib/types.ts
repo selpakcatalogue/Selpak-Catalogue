@@ -14,6 +14,8 @@ export interface StoreSettings {
   announcement_link: string | null;
   shipping_fee: number;
   free_shipping_min: number;
+  /** A product with this many or fewer left counts as running low. */
+  low_stock_threshold: number;
   cod_enabled: boolean;
   online_payment_enabled: boolean;
   payment_test_mode: boolean;

@@ -775,6 +775,7 @@ export type Database = {
           hero_subtitle: string | null
           hero_title: string | null
           id: boolean
+          low_stock_threshold: number
           online_payment_enabled: boolean
           payment_test_mode: boolean
           seller_city: string | null
@@ -795,6 +796,7 @@ export type Database = {
           hero_subtitle?: string | null
           hero_title?: string | null
           id?: boolean
+          low_stock_threshold?: number
           online_payment_enabled?: boolean
           payment_test_mode?: boolean
           seller_city?: string | null
@@ -815,6 +817,7 @@ export type Database = {
           hero_subtitle?: string | null
           hero_title?: string | null
           id?: boolean
+          low_stock_threshold?: number
           online_payment_enabled?: boolean
           payment_test_mode?: boolean
           seller_city?: string | null
@@ -877,6 +880,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_stock: {
+        Args: { p_amount: number; p_product_id: number }
+        Returns: number
+      }
       check_coupon: {
         Args: { p_code: string; p_subtotal: number }
         Returns: {
