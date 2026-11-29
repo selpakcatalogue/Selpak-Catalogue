@@ -21,7 +21,8 @@ async function Guarded({ children }: { children: React.ReactNode }) {
         </p>
         <AdminNav isAdmin={role === "admin"} pendingApprovals={count ?? 0} />
       </aside>
-      <main id="main" className="min-w-0">
+      {/* Long email addresses and codes wrap instead of pushing the page wider than a phone screen. */}
+      <main id="main" className="min-w-0 [overflow-wrap:anywhere]">
         {children}
       </main>
     </div>

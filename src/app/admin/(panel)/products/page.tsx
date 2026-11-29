@@ -76,7 +76,7 @@ export default async function AdminProducts({ searchParams }: PageProps<"/admin/
         </div>
       ) : (
         <div className="overflow-x-auto panel">
-          <table className="stack-table w-full text-sm md:min-w-[46rem]">
+          <table className="stack-table w-full text-sm md:min-w-[44rem]">
             <caption className="sr-only">Products</caption>
             <thead>
               <tr className="border-b text-left text-muted-foreground">
