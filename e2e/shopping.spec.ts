@@ -219,7 +219,7 @@ test.describe.serial("shopping", () => {
     await expect(form.getByText("Enter a 10-digit mobile number.")).toBeVisible();
   });
 
-  test("passwords can be shown, a forgotten one gets a link, and changing one needs the current password", async ({ page }) => {
+  test("passwords can be shown, a forgotten one gets a code, and changing one needs the current password", async ({ page }) => {
     await page.goto("/login");
     const password = visible(page.getByLabel("Password", { exact: true }));
     await password.fill("secret-123");
@@ -233,8 +233,18 @@ test.describe.serial("shopping", () => {
     await page.getByRole("link", { name: "Forgot your password?" }).click();
     await page.waitForURL("**/forgot-password");
     await visible(page.getByLabel("Email")).fill(`nobody.${Date.now()}@householdstore.in`);
-    await page.getByRole("button", { name: "Send me a link" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Check your email" })).toBeVisible();
+    await page.getByRole("button", { name: "Send me a code" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "we have sent it a code" })).toBeVisible();
+    // A wrong code is refused, and the new password is checked before anything is sent
+    await page.getByLabel("Code from the email").fill("123456");
+    await page.getByLabel("New password", { exact: true }).fill("short");
+    await page.getByRole("button", { name: "Save new password" }).click();
+    await expect(page.getByText("Use at least 8 characters.")).toBeVisible();
+    await page.getByLabel("New password", { exact: true }).fill("a-long-new-password");
+    await page.getByLabel("New password again").fill("a-long-new-password");
+    await page.getByRole("button", { name: "Save new password" }).click();
+    await expect(page.getByText(/That code is not right|This code has expired/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Send a new code/ })).toBeVisible();
 
     // Changing the password asks for the current one first
     await signIn(page, CUSTOMER, "/account/profile");

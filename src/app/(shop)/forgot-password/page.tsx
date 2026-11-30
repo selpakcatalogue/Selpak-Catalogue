@@ -8,7 +8,7 @@ export default function ForgotPasswordPage() {
     <div className="shell py-8 md:py-12">
       <div className="mx-auto max-w-md panel p-6 sm:p-8">
         <h1 className="text-2xl font-bold">Forgot your password?</h1>
-        <p className="mb-6 mt-2 text-sm text-muted-foreground">Enter the email you shop with and we will send you a link to choose a new password.</p>
+        <p className="mb-6 mt-2 text-sm text-muted-foreground">Enter the email you shop with and we will send you a code to choose a new password.</p>
         <ForgotPasswordForm />
       </div>
     </div>

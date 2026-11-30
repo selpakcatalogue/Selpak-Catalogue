@@ -8,9 +8,10 @@ import { ORDER_STATUS_LABEL, statusTone } from "@/lib/orders";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 /** Account home: recent orders up front, then everything else as a menu. */
-async function AccountHome() {
+async function AccountHome({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const userId = await getUserId();
   if (!userId) redirect("/login?next=/account");
+  const passwordChanged = (await searchParams).password === "changed";
   const supabase = await createClient();
   const [{ data: orders }, { count: unread }] = await Promise.all([
     supabase
@@ -25,6 +26,11 @@ async function AccountHome() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold sm:text-3xl">My account</h1>
+      {passwordChanged && (
+        <p role="status" className="rounded-md bg-success-soft p-3 text-sm font-medium text-success">
+          Your new password is saved and you are signed in.
+        </p>
+      )}
 
       <section aria-labelledby="recent-orders" className="panel p-5">
         <div className="mb-3 flex items-baseline justify-between">
@@ -72,10 +78,10 @@ async function AccountHome() {
   );
 }
 
-export default function AccountPage() {
+export default function AccountPage({ searchParams }: PageProps<"/account">) {
   return (
     <Suspense fallback={<div className="h-64 animate-pulse panel" aria-busy="true" aria-label="Loading your account" />}>
-      <AccountHome />
+      <AccountHome searchParams={searchParams} />
     </Suspense>
   );
 }
