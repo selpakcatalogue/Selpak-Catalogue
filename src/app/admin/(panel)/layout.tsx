@@ -37,7 +37,7 @@ export default function AdminPanelLayout({ children }: LayoutProps<"/admin">) {
       <header className="sticky top-0 z-30 bg-navy text-white">
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-3 px-4">
           <Link href="/admin/dashboard" className="flex min-w-0 items-center gap-2.5 font-heading text-lg font-bold text-white hover:no-underline">
-            <Image src="/logo.png" alt="" width={250} height={208} className="h-9 w-auto shrink-0" />
+            <Image src="/logo.png" alt="" width={250} height={208} loading="eager" className="h-9 w-auto shrink-0" />
             <span className="truncate">{ADMIN_BRAND}</span>
             <span className="font-sans text-sm font-medium text-[#B9C6E4]">Admin</span>
           </Link>

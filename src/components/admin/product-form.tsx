@@ -1,12 +1,14 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { deleteProductImage, saveProduct } from "@/lib/actions/admin";
+import { setMainProductImage } from "@/lib/actions/admin-photos";
 import { discountPercent, imageUrl } from "@/lib/format";
 import type { FormState } from "@/lib/validation";
 import { DeletionControl } from "./deletion";
+import { PhotoPicker } from "./photo-picker";
 import { Field, FormMessage, inputClass, quietButton, SubmitButton, Toggle } from "./ui";
 
 export interface ProductFormValues {
@@ -16,6 +18,11 @@ export interface ProductFormValues {
   brand: string;
   size_label: string;
   description: string;
+  /** Key points, one per line. */
+  highlights: string;
+  /** Extra details, one "Label: Value" per line. */
+  specs: string;
+  how_to_use: string;
   sku: string;
   barcode: string;
   mrp: number | null;
@@ -30,6 +37,9 @@ export interface ProductFormValues {
 }
 
 const initial: FormState = { ok: false };
+const MAX_PHOTOS = 6;
+// Six prepared photos fit easily; this only guards against a browser that could not shrink them.
+const MAX_UPLOAD_BYTES = 3.5 * 1024 * 1024;
 
 export function ProductForm({
   product,
@@ -51,15 +61,33 @@ export function ProductForm({
   /** When a deletion request for this product is waiting, when it was sent. */
   pendingSince?: string | null;
 }) {
-  const [state, action] = useActionState(saveProduct, initial);
+  const [state, action, saving] = useActionState(saveProduct, initial);
+  const [, startSaving] = useTransition();
   const [mrp, setMrp] = useState(product.mrp?.toString() ?? "");
   const [price, setPrice] = useState(product.price?.toString() ?? "");
   const off = discountPercent(Number(mrp), Number(price));
   const editing = Boolean(product.id);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [preparing, setPreparing] = useState(false);
+  const [reordering, startReorder] = useTransition();
+  const photosTooHeavy = photos.reduce((sum, file) => sum + file.size, 0) > MAX_UPLOAD_BYTES;
+  const room = MAX_PHOTOS - product.images.length;
+
+  // Changes when a photo is saved or removed, so the "to be added" list starts empty again.
+  const savedPhotos = product.images.map((image) => image.id).join("-");
+
+  // The form is sent by hand, not as a form action: that way a mistake in one field does not
+  // empty the others. The photos were prepared in the browser and join the form only here.
+  const save = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    for (const photo of photos) formData.append("images", photo);
+    startSaving(() => action(formData));
+  };
 
   return (
     <div className="space-y-6">
-      <form action={action} noValidate className="space-y-6">
+      <form onSubmit={save} noValidate className="space-y-6">
         {product.id && <input type="hidden" name="id" value={product.id} />}
 
         <section className="grid gap-4 panel p-5 sm:grid-cols-2" aria-labelledby="basics-heading">
@@ -122,6 +150,56 @@ export function ProductForm({
           </Field>
         </section>
 
+        <section className="grid gap-4 panel p-5" aria-labelledby="more-heading">
+          <div>
+            <h2 id="more-heading" className="text-lg font-bold">
+              More about it
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              All optional. These fill the product page: key points beside the price, the details table, and how to use it.
+              {product.variant_of ? " Left empty, this size shows what is written on its main product." : ""}
+            </p>
+          </div>
+          <Field name="highlights" label="Key points" state={state} hint="One point per line, up to 6 short lines. For example: Soft 2 ply sheets.">
+            <textarea
+              id="field-highlights"
+              name="highlights"
+              defaultValue={product.highlights}
+              rows={4}
+              maxLength={800}
+              placeholder={"Soft 2 ply sheets\nPack of 100 pulls\nGentle on skin"}
+              aria-describedby="field-highlights-hint"
+              aria-invalid={state.errors?.highlights ? true : undefined}
+              className={`${inputClass} h-auto py-2`}
+            />
+          </Field>
+          <Field name="specs" label="Details" state={state} hint="One detail per line, written as Label: Value. They are added to the Product details table.">
+            <textarea
+              id="field-specs"
+              name="specs"
+              defaultValue={product.specs}
+              rows={4}
+              maxLength={1500}
+              placeholder={"Material: Virgin pulp\nPly: 2\nCountry of origin: India"}
+              aria-describedby="field-specs-hint"
+              aria-invalid={state.errors?.specs ? true : undefined}
+              className={`${inputClass} h-auto py-2`}
+            />
+          </Field>
+          <Field name="how_to_use" label="How to use" state={state} hint="A few lines on using or storing it.">
+            <textarea
+              id="field-how_to_use"
+              name="how_to_use"
+              defaultValue={product.how_to_use}
+              rows={3}
+              maxLength={1000}
+              aria-describedby="field-how_to_use-hint"
+              aria-invalid={state.errors?.how_to_use ? true : undefined}
+              className={`${inputClass} h-auto py-2`}
+            />
+          </Field>
+        </section>
+
         <section className="grid gap-4 panel p-5 sm:grid-cols-3" aria-labelledby="price-heading">
           <h2 id="price-heading" className="text-lg font-bold sm:col-span-3">
             Price and stock
@@ -142,14 +220,50 @@ export function ProductForm({
               {product.images.map((image, index) => (
                 <li key={image.id} className="rounded-md border p-2 text-center">
                   <Image src={imageUrl(image.path)} alt={`Photo ${index + 1}`} width={96} height={96} className="size-24 object-contain" />
-                  <button type="submit" formAction={deleteProductImage.bind(null, image.id)} formNoValidate className="mt-1 text-xs font-semibold text-destructive hover:underline">
+                  {index === 0 ? (
+                    <p className="mt-1 text-xs font-semibold text-success">Main photo</p>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={reordering}
+                      onClick={() => startReorder(() => setMainProductImage(image.id))}
+                      className="mt-1 block w-full text-xs font-semibold text-primary hover:underline disabled:opacity-60"
+                    >
+                      Make main<span className="sr-only">: photo {index + 1}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={reordering}
+                    onClick={() => startReorder(() => deleteProductImage(image.id))}
+                    className="mt-1 text-xs font-semibold text-destructive hover:underline disabled:opacity-60"
+                  >
                     Remove<span className="sr-only"> photo {index + 1}</span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
-          <Field name="images" label={product.images.length > 0 ? "Add more photos" : "Add photos"} state={state} type="file" accept="image/png,image/jpeg,image/webp" multiple hint="PNG, JPG or WebP, up to 3 MB each, at most 6 per product. The first photo is the main one." />
+          {room > 0 ? (
+            <PhotoPicker
+              key={savedPhotos}
+              id="field-images"
+              label={product.images.length > 0 ? "Add more photos" : "Add photos"}
+              maxFiles={room}
+              onChange={(files, busy) => {
+                setPhotos(files);
+                setPreparing(busy);
+              }}
+              hint={`You can add ${room === 1 ? "1 more photo" : `up to ${room} photos`} (6 per product), several at once. PNG, JPG or WebP, up to 15 MB each: every photo is cropped to the product and made small before it is saved. The first photo is the main one.`}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">This product has 6 photos, the most a product can have. Remove one to add another.</p>
+          )}
+          {photosTooHeavy && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              These photos are too heavy to save together. Remove one and add it after saving.
+            </p>
+          )}
         </section>
 
         <section className="space-y-4 panel p-5" aria-labelledby="visibility-heading">
@@ -163,7 +277,7 @@ export function ProductForm({
         <FormMessage state={state} />
 
         <div className="flex flex-wrap items-center gap-3">
-          <SubmitButton>{editing ? "Save changes" : "Add product"}</SubmitButton>
+          <SubmitButton disabled={preparing || photosTooHeavy || saving}>{saving ? "Saving" : preparing ? "Preparing photos" : editing ? "Save changes" : "Add product"}</SubmitButton>
           <Link href="/admin/products" className={quietButton}>
             Back to products
           </Link>

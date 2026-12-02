@@ -18,7 +18,7 @@ export default async function EditProductPage({ params, searchParams }: PageProp
   const [{ data: product }, { data: categories }, { data: brands }, { data: pendingRequest }, { data: mains }, { count: otherSizes }] = await Promise.all([
     supabase
       .from("products")
-      .select("id, name, slug, category_id, size_label, description, sku, barcode, mrp, price, stock, badge, is_featured, is_active, deleted_at, variant_of, brands(name), product_images(id, path, sort_order)")
+      .select("id, name, slug, category_id, size_label, description, highlights, specs, how_to_use, sku, barcode, mrp, price, stock, badge, is_featured, is_active, deleted_at, variant_of, brands(name), product_images(id, path, sort_order)")
       .eq("id", productId)
       .maybeSingle(),
     supabase.from("categories").select("id, name, parent_id").is("deleted_at", null).order("sort_order").order("name"),
@@ -57,7 +57,7 @@ export default async function EditProductPage({ params, searchParams }: PageProp
       </div>
       {query.saved === "1" && (
         <p role="status" className="rounded-md bg-success-soft p-3 text-sm font-medium text-success">
-          Product added. It is live on the store.
+          {product.is_active ? "Product added. It is live on the store." : "Product added. It is hidden from the store until you switch on “On sale”."}
         </p>
       )}
       {query.photos === "failed" && (
@@ -86,6 +86,9 @@ export default async function EditProductPage({ params, searchParams }: PageProp
           brand: product.brands?.name ?? "",
           size_label: product.size_label ?? "",
           description: product.description ?? "",
+          highlights: product.highlights ?? "",
+          specs: product.specs ?? "",
+          how_to_use: product.how_to_use ?? "",
           sku: product.sku ?? "",
           barcode: product.barcode ?? "",
           mrp: Number(product.mrp),

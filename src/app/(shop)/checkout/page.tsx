@@ -10,6 +10,7 @@ import { getSettings } from "@/lib/catalog";
 import { formatPrice, imageUrl } from "@/lib/format";
 import { shippingFor } from "@/lib/products-client";
 import { createClient, getUserId } from "@/lib/supabase/server";
+import type { PincodeAnswer } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Checkout", robots: { index: false } };
 
@@ -45,6 +46,15 @@ async function CheckoutContent({ searchParams }: { searchParams: Promise<Record<
           .then(({ data }) => (data ?? []).flatMap((row) => (row.products ? [{ quantity: row.quantity, product: row.products }] : []))),
     supabase.from("addresses").select("id, full_name, phone, line1, line2, city, state, pincode, is_default").order("is_default", { ascending: false }).order("id"),
   ]);
+  // Whether the store delivers to each saved address, and in how many days (asked once per PIN code).
+  const pincodes = [...new Set((addresses ?? []).map((a) => a.pincode))].slice(0, 20);
+  const answers = await Promise.all(pincodes.map((pincode) => supabase.rpc("check_pincode", { p_pincode: pincode })));
+  const delivery: Record<string, PincodeAnswer> = {};
+  pincodes.forEach((pincode, index) => {
+    const answer = answers[index].data as unknown as PincodeAnswer | null;
+    if (answer) delivery[pincode] = answer;
+  });
+
   const lines = (linesResult as unknown as Line[]).map((l) => ({ ...l, product: { ...l.product, price: Number(l.product.price), mrp: Number(l.product.mrp) } }));
 
   if (lines.length === 0) redirect(isBuyNow ? "/shop" : "/cart");
@@ -85,6 +95,7 @@ async function CheckoutContent({ searchParams }: { searchParams: Promise<Record<
     <div className="grid gap-10 lg:grid-cols-[1fr_22rem]">
       <CheckoutForm
         addresses={addresses ?? []}
+        delivery={delivery}
         total={total}
         codEnabled={settings.cod_enabled}
         onlineEnabled={settings.online_payment_enabled}

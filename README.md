@@ -1,6 +1,6 @@
-# Household Store
+# Selpak
 
-An online store for everyday home products (B2C). The store owner adds categories, products, photos,
+The Selpak online store for everyday home products (B2C). The store owner adds categories, products, photos,
 prices and stock from an admin panel, and shoppers see the change straight away. No developer is needed
 to list a product.
 
@@ -13,11 +13,18 @@ Storage) and Playwright. Designed to be hosted on Vercel.
 
 - Home page with categories and product shelves chosen by the admin
 - All products, category pages with subcategories, filters (category, brand, price, in stock) and sorting
+  (including Top rated). The list has no page numbers: a "Show more products" button adds the next
+  products under the ones already shown, and coming back from a product returns to the same place
 - Search box that suggests categories and products while typing
 - "All categories" menu on computers; an All categories page and a five-button bar (Home, Categories,
   Wishlist, Cart, Account) on phones
 - Product page with photos (zoom on a computer, full-screen viewer with swipe), MRP, selling price,
-  discount and stock
+  discount and stock, key points, "How to use", a details table, a Share button and links to the
+  shipping and returns policies
+- PIN code check on the product page ("Delivery to 400001 in 3 to 7 days") and the delivery time for
+  each saved address at checkout; an order to a PIN code the store does not reach cannot be placed
+- Ratings and reviews: only a customer whose order with the product was delivered can rate it (one
+  review per product, which they can change or remove). The average shows on the product card and page
 - Recently viewed products (kept only in the shopper's browser)
 - Products in several pack sizes show as one card ("+2 more sizes"); the product page has size buttons
 - Coupon codes at checkout, and the full bill (MRP, discount, coupon, delivery, total) on every order
@@ -38,7 +45,14 @@ Storage) and Playwright. Designed to be hosted on Vercel.
 - Separate admin sign-in page; customer accounts are turned away
 - Works on phones and tablets: a Menu button instead of the sidebar, and tables become cards
 - Dashboard: orders to handle, sales, low stock
-- Products: add, edit, hide, several photos, MRP and selling price, stock, offer label
+- Products: add, edit, hide, MRP and selling price, stock, offer label, key points, details
+  ("Label: Value" lines) and how to use
+- Photos: up to 6 per product, several picked at once. Each photo is prepared in the browser before it
+  is saved: turned upright, cropped to the product, fitted inside 1200 x 1200 and made light. A picked
+  photo can be up to 15 MB; a saved photo is never above 1 MB. Any photo can be made the main one
+- Reviews: every review with the customer's name, Hide from store / Show on store, and Delete
+- Delivery areas (admins only): deliver everywhere or only to listed PIN codes, the usual delivery
+  time, and rules for one PIN code or for all PIN codes that start with the same digits
 - Products list: search, category, status (on sale, hidden, running low, out of stock) and sort, 25 per
   page; tick many to put on sale, hide, set stock, move to a category or delete in one go
 - Inventory: what is sold out or running low, and a quick "stock arrived" box per product.
@@ -59,8 +73,9 @@ Storage) and Playwright. Designed to be hosted on Vercel.
 - Messages sent from the Contact page
 - Store settings: name, seller, home page text, delivery charge, payment options
 
-The policy pages are a **draft**: delivery area, delivery time, the return window and the full
-terms still have to come from the seller (`src/lib/policies.ts`).
+The policy pages are a **draft**: the return window and the full terms still have to come from the
+seller (`src/lib/policies.ts`). The shipping policy takes its delivery area and time from
+**Admin → Delivery areas**.
 
 **Not connected yet (room is left for them):** a real payment gateway, a shipping API, SMS or email
 notifications, coupons.
@@ -82,6 +97,8 @@ starts with `NEXT_PUBLIC_`.
 ## Database
 
 The SQL lives in `supabase/migrations/`. Apply the files in order to a new Supabase project.
+The newest file, `0016`, adds product text, reviews and delivery areas; it has to be applied before
+the code that reads those columns is deployed.
 Every table has Row Level Security. Orders are created by database functions, so prices, delivery
 charge and stock are always worked out on the server and cannot be changed from the browser.
 

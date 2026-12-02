@@ -8,7 +8,10 @@ import { Field, FormMessage, SubmitButton, Toggle } from "./ui";
 
 const initial: FormState = { ok: false };
 
-export function SettingsForm({ settings }: { settings: StoreSettings }) {
+/** Where the store delivers has its own page (Delivery areas), so those settings are not part of this form. */
+type GeneralSettings = Omit<StoreSettings, "delivery_mode" | "delivery_days_min" | "delivery_days_max">;
+
+export function SettingsForm({ settings }: { settings: GeneralSettings }) {
   const [state, action] = useActionState(saveSettings, initial);
   return (
     <form action={action} noValidate className="space-y-6">

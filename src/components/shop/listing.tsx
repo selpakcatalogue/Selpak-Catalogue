@@ -1,35 +1,12 @@
 import Link from "next/link";
 import { categoryOptions } from "@/lib/categories";
 import { getBrands, getCategories, getProducts } from "@/lib/catalog";
-import type { ProductFilter, ProductSort } from "@/lib/types";
+import { listingQuery, MAX_PAGES_AT_ONCE, pageCount, parseListingParams, SORTS, type RawSearchParams } from "@/lib/listing-params";
 import { FilterPanel } from "./filter-panel";
-import { ProductShelf } from "./product-shelf";
+import { ProductGrid } from "./product-grid";
 import { SortSelect } from "./sort-select";
 
-export type RawSearchParams = Record<string, string | string[] | undefined>;
-
-const SORTS: { value: ProductSort; label: string }[] = [
-  { value: "featured", label: "Featured" },
-  { value: "price-asc", label: "Price: low to high" },
-  { value: "price-desc", label: "Price: high to low" },
-  { value: "newest", label: "Newest first" },
-  { value: "name", label: "Name: A to Z" },
-];
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-function all(value: string | string[] | undefined): string[] {
-  if (value === undefined) return [];
-  return (Array.isArray(value) ? value : [value]).filter(Boolean);
-}
-
-function positiveNumber(value: string | undefined): number | undefined {
-  if (!value) return undefined;
-  const n = Number(value);
-  return Number.isFinite(n) && n >= 0 && n < 1_000_000 ? n : undefined;
-}
+export type { RawSearchParams };
 
 const field = "h-10 w-full rounded-md border border-input bg-card px-3 text-sm";
 
@@ -47,45 +24,17 @@ export async function Listing({
   fixedCategorySlug?: string;
 }) {
   const [categories, brands] = await Promise.all([getCategories(), getBrands()]);
+  const parsed = parseListingParams(searchParams, categories, brands, fixedCategorySlug);
+  const { q, category, selectedBrands, minPrice, maxPrice, inStock, sort } = parsed;
+  const brandSlugs = selectedBrands.map((b) => b.slug);
 
-  const q = first(searchParams.q)?.trim().slice(0, 80) || undefined;
-  const categorySlug = fixedCategorySlug ?? first(searchParams.category);
-  const category = categories.find((c) => c.slug === categorySlug);
-  const brandSlugs = all(searchParams.brand);
-  const selectedBrands = brands.filter((b) => brandSlugs.includes(b.slug));
-  const minPrice = positiveNumber(first(searchParams.min));
-  const maxPrice = positiveNumber(first(searchParams.max));
-  const inStock = first(searchParams.stock) === "1";
-  const sort = SORTS.find((s) => s.value === first(searchParams.sort))?.value ?? "featured";
-  const page = Math.max(1, Math.floor(positiveNumber(first(searchParams.page)) ?? 1));
-
-  const filter: ProductFilter = {
-    categoryId: category?.id,
-    brandIds: selectedBrands.length ? selectedBrands.map((b) => b.id) : undefined,
-    q,
-    minPrice,
-    maxPrice,
-    inStock: inStock || undefined,
-    sort,
-    page,
-  };
-  const result = await getProducts(filter);
-  const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
-
-  // Address of the same list on another page, keeping every filter.
-  const pageHref = (target: number) => {
-    const params = new URLSearchParams();
-    if (q) params.set("q", q);
-    if (!fixedCategorySlug && category) params.set("category", category.slug);
-    selectedBrands.forEach((b) => params.append("brand", b.slug));
-    if (minPrice !== undefined) params.set("min", String(minPrice));
-    if (maxPrice !== undefined) params.set("max", String(maxPrice));
-    if (inStock) params.set("stock", "1");
-    if (sort !== "featured") params.set("sort", sort);
-    if (target > 1) params.set("page", String(target));
-    const query = params.toString();
-    return query ? `${basePath}?${query}` : basePath;
-  };
+  // A link to "?page=3" shows the first three pages together, so "Show more products" can be
+  // shared, reloaded and reached with the Back button.
+  const result = await getProducts({ ...parsed.filter, page: 1 });
+  const loadedPages = Math.min(parsed.page, pageCount(result.total, result.pageSize), MAX_PAGES_AT_ONCE);
+  const later = await Promise.all(Array.from({ length: loadedPages - 1 }, (_, index) => getProducts({ ...parsed.filter, page: index + 2 })));
+  const items = [...result.items, ...later.flatMap((page) => page.items)];
+  const linkQuery = listingQuery(parsed, { withCategory: !fixedCategorySlug });
 
   const filtered = Boolean(q || (!fixedCategorySlug && category) || selectedBrands.length || minPrice !== undefined || maxPrice !== undefined || inStock);
   const activeCount =
@@ -167,7 +116,7 @@ export async function Listing({
       </form>
       </FilterPanel>
 
-      <section aria-live="polite">
+      <section>
         <p className="mb-4 text-sm text-muted-foreground" role="status">
           {result.total === 0
             ? "No products match"
@@ -189,29 +138,18 @@ export async function Listing({
             </Link>
           </div>
         ) : (
-          <ProductShelf products={result.items} eagerCount={8} className="lg:grid-cols-3 xl:grid-cols-4" />
-        )}
-
-        {pages > 1 && (
-          <nav aria-label="Pages" className="mt-10 flex items-center justify-center gap-4 text-sm">
-            {page > 1 ? (
-              <Link href={pageHref(page - 1)} rel="prev" className="font-semibold text-primary hover:underline">
-                Previous
-              </Link>
-            ) : (
-              <span className="text-muted-foreground">Previous</span>
-            )}
-            <span className="tabular">
-              Page {page} of {pages}
-            </span>
-            {page < pages ? (
-              <Link href={pageHref(page + 1)} rel="next" className="font-semibold text-primary hover:underline">
-                Next
-              </Link>
-            ) : (
-              <span className="text-muted-foreground">Next</span>
-            )}
-          </nav>
+          <ProductGrid
+            key={`${basePath}?${linkQuery}`}
+            initialItems={items}
+            total={result.total}
+            loadedPages={loadedPages}
+            pageSize={result.pageSize}
+            basePath={basePath}
+            linkQuery={linkQuery}
+            apiQuery={listingQuery(parsed, { withCategory: true })}
+            eagerCount={8}
+            className="lg:grid-cols-3 xl:grid-cols-4"
+          />
         )}
       </section>
     </div>

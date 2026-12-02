@@ -1,4 +1,4 @@
-# Household Store: architecture aur roadmap
+# Selpak store: architecture aur roadmap
 
 Sir ki maang: ghar ke saaman ka online store (B2C), kai category, **client khud product daale** (fully dynamic),
 payment gateway aur shipping API baad me.
@@ -50,10 +50,12 @@ Role `user_roles` table me hai. Policies `private.has_role()` se check karti hai
 | `user_roles` | admin / staff |
 | `categories` | Category: naam, slug, photo, kram, on/off |
 | `brands` | Brand (har product ka apna) |
-| `products` | Naam, category, brand, size, MRP, bikri ka daam, stock, badge, on/off |
+| `products` | Naam, category, brand, size, MRP, bikri ka daam, stock, badge, on/off; khaas baatein (`highlights`), details (`specs`), kaise use karein (`how_to_use`); `rating_avg`, `rating_count` (trigger bharta hai) |
+| `product_reviews` | Rating (1 se 5) aur comment. Ek customer ka ek product par ek review, hamesha main product par (size par nahi). `is_hidden` se admin chhupata hai |
+| `delivery_areas` | Pincode ya uski shuruaat (jaise `400`): delivery hai ya nahi, kitne din |
 | `product_images` | Ek product ki kai photo |
 | `collections`, `collection_products` | Home page ke hisse ("Popular", "New") jo admin banata hai |
-| `store_settings` | Store ka naam, hero, delivery charge, COD on/off, test payment |
+| `store_settings` | Store ka naam, hero, delivery charge, COD on/off, test payment; `delivery_mode` (sab jagah / sirf list wale pincode) aur aam delivery ke din |
 | `addresses` | Customer ke pate |
 | `cart_items`, `wishlist_items` | Login customer ka cart aur wishlist |
 | `orders`, `order_items` | Order aur uske saaman (daam us waqt ka save) |
@@ -63,6 +65,23 @@ Role `user_roles` table me hai. Policies `private.has_role()` se check karti hai
 Baad ke liye jagah: `orders` me `courier`, `tracking_number`, `tracking_url` (shipping API) aur `payments.provider` (gateway).
 
 SQL: `supabase/migrations/`.
+
+### Review, pincode, product list aur photo (migration 0016)
+
+- **Review kaun likh sakta hai** yeh database tay karta hai: `submit_review()` tabhi chalta hai jab usi customer ka
+  us product (ya uske kisi size) wala order `delivered` ho. Customer table me seedha kuch nahi likh sakta.
+  Bina login wale ko table nahi dikhti; store `get_product_reviews()` se sirf naam ka chhota roop ("Asha V."),
+  sitare aur comment leta hai. Ausat aur ginti `products` par trigger rakhta hai.
+- **Review ka form** page ke baad browser me load hota hai (`my_review_state()`), isliye product page sabke liye
+  ek jaisa cached rehta hai. Naya review aate hi sirf us product ka cache taaza hota hai (`reviews-<id>` tag).
+- **Pincode**: `check_pincode()` batata hai delivery hai ya nahi aur kitne din (sabse lamba milta niyam jeet-ta hai).
+  `orders` par ek trigger wahi jaanch dobara karta hai, to jahan delivery nahi wahan order ban hi nahi sakta.
+- **Product list**: pehle 24 product page ke saath aate hain; "Show more products" agle 24 `/api/products` se
+  laakar usi page par jod deta hai. Pata `?page=3` ho jata hai, jiska matlab "pehle teen hisse", isliye reload,
+  share aur Back par wahi list milti hai. Filter padhne ka kaam ek hi jagah hai: `src/lib/listing-params.ts`.
+- **Photo**: admin ke browser me hi seedhi, product tak kaati, 1200 x 1200 ke andar aur halki ki jaati hai
+  (`src/lib/photo-process.ts`, `src/lib/image-trim.ts`); asli badi file server tak jaati hi nahi.
+  Server 1 MB se badi photo nahi leta. Ek product me 6 photo tak.
 
 ## 5. Folder
 

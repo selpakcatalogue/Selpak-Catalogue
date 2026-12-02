@@ -22,7 +22,7 @@ async function OrderContent({ params, searchParams }: Pick<PageProps<"/account/o
   const { data: order } = await supabase
     .from("orders")
     .select(
-      "id, order_number, status, payment_method, payment_status, subtotal, discount, coupon_code, shipping_fee, total, ship_name, ship_phone, ship_line1, ship_line2, ship_city, ship_state, ship_pincode, courier, tracking_number, tracking_url, note, created_at, order_items(id, product_name, size_label, image_path, mrp, unit_price, quantity, line_total), order_events(id, status, note, created_at)",
+      "id, order_number, status, payment_method, payment_status, subtotal, discount, coupon_code, shipping_fee, total, ship_name, ship_phone, ship_line1, ship_line2, ship_city, ship_state, ship_pincode, courier, tracking_number, tracking_url, note, created_at, order_items(id, product_name, size_label, image_path, mrp, unit_price, quantity, line_total, products(slug, is_active)), order_events(id, status, note, created_at)",
     )
     .eq("id", orderId)
     .eq("user_id", userId)
@@ -118,6 +118,11 @@ async function OrderContent({ params, searchParams }: Pick<PageProps<"/account/o
                     {item.size_label ? `${item.size_label}, ` : ""}
                     {item.quantity} x {formatPrice(Number(item.unit_price))}
                   </p>
+                  {order.status === "delivered" && item.products?.is_active && (
+                    <Link href={`/product/${item.products.slug}#reviews`} className="mt-1 inline-block text-sm font-semibold text-primary underline-offset-4 hover:underline">
+                      Rate this product
+                    </Link>
+                  )}
                 </div>
                 <p className="tabular font-bold">{formatPrice(Number(item.line_total))}</p>
               </li>

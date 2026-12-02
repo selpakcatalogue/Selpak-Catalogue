@@ -4,14 +4,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BuyBox } from "@/components/shop/buy-box";
 import { Gallery } from "@/components/shop/gallery";
+import { PincodeCheck } from "@/components/shop/pincode-check";
 import { PriceTag } from "@/components/shop/price-tag";
 import { ProductShelf } from "@/components/shop/product-shelf";
 import { RecentlyViewed, TrackView } from "@/components/shop/recently-viewed";
+import { ReviewsSection } from "@/components/shop/reviews-section";
+import { ShareButton } from "@/components/shop/share-button";
 import { SizePicker } from "@/components/shop/size-picker";
+import { ratingText, Stars } from "@/components/shop/stars";
 import { WishlistButton } from "@/components/shop/wishlist-button";
-import { getAllProductSlugs, getCategories, getProductBySlug, getRelatedProducts, getSettings } from "@/lib/catalog";
+import { getAllProductSlugs, getCategories, getProductBySlug, getProductReviews, getRelatedProducts, getSettings } from "@/lib/catalog";
 import { SITE_URL } from "@/lib/env";
 import { formatPrice, imageUrl, productTitle } from "@/lib/format";
+import { lines, mergeDetails, specRows } from "@/lib/product-content";
 
 export async function generateStaticParams() {
   const slugs = await getAllProductSlugs();
@@ -40,7 +45,12 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
   const product = await getProductBySlug(slug);
   if (!product) notFound();
 
-  const [settings, related, categories] = await Promise.all([getSettings(), getRelatedProducts(product.category.slug, [product.id, ...product.sizes.map((s) => s.id)]), getCategories()]);
+  const [settings, related, categories, reviews] = await Promise.all([
+    getSettings(),
+    getRelatedProducts(product.category.slug, [product.id, ...product.sizes.map((s) => s.id)]),
+    getCategories(),
+    getProductReviews(product.main_id),
+  ]);
   const parentId = categories.find((c) => c.slug === product.category.slug)?.parent_id;
   const mainCategory = parentId ? categories.find((c) => c.id === parentId) : undefined;
   const title = productTitle(product.name, product.size_label);
@@ -56,6 +66,10 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
     sku: product.sku ?? undefined,
     gtin13: product.barcode?.length === 13 ? product.barcode : undefined,
     brand: product.brand ? { "@type": "Brand", name: product.brand } : undefined,
+    aggregateRating:
+      reviews.count > 0 && reviews.average
+        ? { "@type": "AggregateRating", ratingValue: reviews.average, reviewCount: reviews.count, bestRating: 5, worstRating: 1 }
+        : undefined,
     offers: {
       "@type": "Offer",
       url: `${SITE_URL}/product/${product.slug}`,
@@ -66,13 +80,16 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
     },
   };
 
-  const details: [string, string][] = [
+  const builtIn: [string, string][] = [
     ...(product.brand ? ([["Brand", product.brand]] as [string, string][]) : []),
     ...(product.size_label ? ([["Pack size", product.size_label]] as [string, string][]) : []),
     ["Category", product.category.name],
     ...(product.sku ? ([["Product code", product.sku]] as [string, string][]) : []),
     ...(product.barcode ? ([["Barcode", product.barcode]] as [string, string][]) : []),
   ];
+  // The owner's own details (material, quantity, country of origin and so on) follow the store's rows.
+  const details = mergeDetails(builtIn, specRows(product.specs));
+  const highlights = lines(product.highlights).slice(0, 8);
 
   return (
     <>
@@ -103,6 +120,18 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
           {product.brand && <p className="text-sm font-semibold text-primary">{product.brand}</p>}
           <h1 className="mt-1 text-3xl font-bold sm:text-4xl">{product.name}</h1>
           {product.size_label && <p className="mt-2 text-lg text-muted-foreground">{product.size_label}</p>}
+          {reviews.count > 0 && reviews.average && (
+            <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-ink hover:no-underline">
+              <Stars value={reviews.average} size={18} />
+              <span className="tabular">
+                {ratingText(reviews.average)}
+                <span className="sr-only"> out of 5 stars</span>
+              </span>
+              <span className="font-medium text-primary underline-offset-4 hover:underline">
+                {reviews.count} {reviews.count === 1 ? "review" : "reviews"}
+              </span>
+            </a>
+          )}
           {product.badge && (
             <p className="mt-3 inline-block rounded-sm bg-accent px-2.5 py-1 text-sm font-semibold text-accent-foreground">
               {product.badge}
@@ -123,11 +152,25 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
           <div className="mt-6">
             <BuyBox productId={product.id} name={title} stock={product.stock} />
           </div>
-          <div className="mt-4">
+          <div className="mt-4 flex flex-wrap gap-3">
             <WishlistButton productId={product.id} name={title} withLabel />
+            <ShareButton title={title} path={`/product/${product.slug}`} />
           </div>
 
-          <ul className="mt-8 space-y-2 border-t pt-6 text-sm">
+          {highlights.length > 0 && (
+            <div className="mt-8">
+              <h2 className="text-lg font-bold">Key points</h2>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-foreground/90 marker:text-primary">
+                {highlights.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <PincodeCheck className="mt-8 border-t pt-6" />
+
+          <ul className="mt-4 space-y-2 text-sm">
             <li>
               {settings.free_shipping_min > 0
                 ? `Free delivery on orders over ${formatPrice(settings.free_shipping_min)}${settings.shipping_fee > 0 ? `, otherwise ${formatPrice(settings.shipping_fee)}` : ""}.`
@@ -137,12 +180,28 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
             </li>
             {settings.cod_enabled && <li>Cash on delivery available.</li>}
             <li>You can cancel the order any time before it is packed.</li>
+            <li>
+              <Link href="/policies/shipping" className="font-medium text-primary underline-offset-4 hover:underline">
+                Shipping policy
+              </Link>
+              {" and "}
+              <Link href="/policies/returns" className="font-medium text-primary underline-offset-4 hover:underline">
+                returns and refunds
+              </Link>
+            </li>
           </ul>
 
           {product.description && (
             <div className="mt-8">
               <h2 className="text-lg font-bold">About this product</h2>
               <p className="mt-2 max-w-prose whitespace-pre-line leading-relaxed text-foreground/90">{product.description}</p>
+            </div>
+          )}
+
+          {product.how_to_use && (
+            <div className="mt-8">
+              <h2 className="text-lg font-bold">How to use</h2>
+              <p className="mt-2 max-w-prose whitespace-pre-line leading-relaxed text-foreground/90">{product.how_to_use}</p>
             </div>
           )}
 
@@ -157,6 +216,8 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
           </dl>
         </div>
       </div>
+
+      <ReviewsSection productId={product.id} slug={product.slug} summary={reviews} />
 
       {related.length > 0 && (
         <section className="mt-16" aria-labelledby="related-heading">

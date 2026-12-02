@@ -1,3 +1,4 @@
+import { deliveryDays } from "@/lib/delivery";
 import { formatPrice } from "@/lib/format";
 import type { StoreSettings } from "@/lib/types";
 
@@ -42,8 +43,20 @@ export function getPolicies(settings: StoreSettings): Policy[] {
       summary: "Where we deliver, how long it takes and what it costs.",
       sections: [
         { heading: "Delivery charges", body: [delivery, "The delivery charge is always shown at checkout before you place the order."] },
-        { heading: "Delivery area", body: ["Delivery areas and PIN codes will be listed here."] },
-        { heading: "Delivery time", body: ["Expected delivery time will be listed here.", "You can follow every order under My orders. When a courier is assigned, the tracking number appears there."] },
+        {
+          heading: "Delivery area",
+          body: [
+            settings.delivery_mode === "listed" ? "We deliver to selected PIN codes." : "We deliver to most PIN codes in India.",
+            "Enter your PIN code on any product page to check. An order to a PIN code we do not reach cannot be placed.",
+          ],
+        },
+        {
+          heading: "Delivery time",
+          body: [
+            `Most orders are delivered ${deliveryDays(settings.delivery_days_min, settings.delivery_days_max)}. The time for your PIN code is shown on the product page and at checkout.`,
+            "You can follow every order under My orders. When a courier is assigned, the tracking number appears there.",
+          ],
+        },
       ],
     },
     {

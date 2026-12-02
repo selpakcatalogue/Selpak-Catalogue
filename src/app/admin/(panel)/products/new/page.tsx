@@ -33,7 +33,7 @@ export default async function NewProductPage() {
         categories={categoryOptions(categories ?? []).map(({ id, label }) => ({ id, name: label }))}
         brands={(brands ?? []).map((brand) => brand.name)}
         mainProducts={(mains ?? []).map((p) => ({ id: p.id, label: [p.name, p.size_label].filter(Boolean).join(", ") }))}
-        product={{ variant_of: null, name: "", category_id: null, brand: "", size_label: "", description: "", sku: "", barcode: "", mrp: null, price: null, stock: 0, badge: "", is_featured: false, is_active: true, images: [] }}
+        product={{ variant_of: null, name: "", category_id: null, brand: "", size_label: "", description: "", highlights: "", specs: "", how_to_use: "", sku: "", barcode: "", mrp: null, price: null, stock: 0, badge: "", is_featured: false, is_active: true, images: [] }}
       />
     </div>
   );

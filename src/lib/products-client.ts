@@ -9,7 +9,7 @@ export async function fetchProductsByIds(
   if (ids.length === 0) return [];
   const { data, error } = await supabase
     .from("products")
-    .select("id, name, slug, size_label, mrp, price, stock, badge, brands(name), product_images(path, alt, sort_order)")
+    .select("id, name, slug, size_label, mrp, price, stock, badge, rating_avg, rating_count, brands(name), product_images(path, alt, sort_order)")
     .in("id", ids)
     .eq("is_active", true);
   if (error) throw new Error(error.message);
@@ -27,6 +27,8 @@ export async function fetchProductsByIds(
       brand: row.brands?.name ?? null,
       image: first ? { path: first.path, alt: first.alt } : null,
       other_sizes: 0,
+      rating_avg: row.rating_avg === null ? null : Number(row.rating_avg),
+      rating_count: row.rating_count,
     };
   });
 }

@@ -10,6 +10,7 @@ import type {
   ProductFilter,
   ProductPage,
   ProductSummary,
+  ReviewSummary,
   StoreSettings,
 } from "@/lib/types";
 
@@ -21,8 +22,13 @@ import type {
 export const CATALOG_TAG = "catalog";
 export const PAGE_SIZE = 24;
 
+/** Reviews of one product are cached under their own tag, so a new review refreshes only that product's page. */
+export function reviewsTag(mainProductId: number): string {
+  return `reviews-${mainProductId}`;
+}
+
 const SUMMARY_COLUMNS =
-  "id, name, slug, size_label, mrp, price, stock, badge, brands(name), product_images(path, alt, sort_order), other_sizes:products!variant_of(count)";
+  "id, name, slug, size_label, mrp, price, stock, badge, rating_avg, rating_count, brands(name), product_images(path, alt, sort_order), other_sizes:products!variant_of(count)";
 
 interface SummaryRow {
   id: number;
@@ -33,6 +39,8 @@ interface SummaryRow {
   price: number;
   stock: number;
   badge: string | null;
+  rating_avg: number | null;
+  rating_count: number;
   brands: { name: string } | null;
   product_images: { path: string; alt: string | null; sort_order: number }[];
   other_sizes?: { count: number }[];
@@ -52,6 +60,8 @@ function toSummary(row: SummaryRow): ProductSummary {
     brand: row.brands?.name ?? null,
     image: first ? { path: first.path, alt: first.alt } : null,
     other_sizes: row.other_sizes?.[0]?.count ?? 0,
+    rating_avg: row.rating_avg === null || row.rating_avg === undefined ? null : Number(row.rating_avg),
+    rating_count: row.rating_count ?? 0,
   };
 }
 
@@ -62,11 +72,16 @@ export async function getSettings(): Promise<StoreSettings> {
   const { data, error } = await createPublicClient()
     .from("store_settings")
     .select(
-      "store_name, tagline, hero_title, hero_subtitle, hero_image_path, support_phone, support_email, seller_name, seller_city, announcement, announcement_link, shipping_fee, free_shipping_min, low_stock_threshold, cod_enabled, online_payment_enabled, payment_test_mode",
+      "store_name, tagline, hero_title, hero_subtitle, hero_image_path, support_phone, support_email, seller_name, seller_city, announcement, announcement_link, shipping_fee, free_shipping_min, low_stock_threshold, cod_enabled, online_payment_enabled, payment_test_mode, delivery_mode, delivery_days_min, delivery_days_max",
     )
     .single();
   if (error) throw new Error(`Could not load store settings: ${error.message}`);
-  return { ...data, shipping_fee: Number(data.shipping_fee), free_shipping_min: Number(data.free_shipping_min) };
+  return {
+    ...data,
+    shipping_fee: Number(data.shipping_fee),
+    free_shipping_min: Number(data.free_shipping_min),
+    delivery_mode: data.delivery_mode === "listed" ? "listed" : "everywhere",
+  };
 }
 
 /**
@@ -140,12 +155,17 @@ export async function getProducts(filter: ProductFilter = {}): Promise<ProductPa
     case "name":
       query = query.order("name", { ascending: true });
       break;
+    case "rating":
+      query = query.order("rating_avg", { ascending: false, nullsFirst: false }).order("rating_count", { ascending: false });
+      break;
     default:
       query = query.order("is_featured", { ascending: false }).order("category_id").order("price");
   }
 
   const from = (page - 1) * PAGE_SIZE;
   const { data, error, count } = await query.order("id").range(from, from + PAGE_SIZE - 1);
+  // Asking for a page past the end is not an error: there is simply nothing on it.
+  if (error?.code === "PGRST103") return { items: [], total: 0, page, pageSize: PAGE_SIZE };
   if (error) throw new Error(`Could not load products: ${error.message}`);
   return {
     items: (data as unknown as SummaryRow[]).map(toSummary),
@@ -162,7 +182,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
   const { data, error } = await createPublicClient()
     .from("products")
     .select(
-      "id, name, slug, size_label, mrp, price, stock, badge, description, sku, barcode, variant_of, brands(name, slug), categories(name, slug), product_images(path, alt, sort_order)",
+      "id, name, slug, size_label, mrp, price, stock, badge, rating_avg, rating_count, description, highlights, specs, how_to_use, sku, barcode, variant_of, brands(name, slug), categories(name, slug), product_images(path, alt, sort_order)",
     )
     .eq("slug", slug)
     .eq("is_active", true)
@@ -173,6 +193,9 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
   const row = data as unknown as SummaryRow & {
     variant_of: number | null;
     description: string | null;
+    highlights: string | null;
+    specs: string | null;
+    how_to_use: string | null;
     sku: string | null;
     barcode: string | null;
     brands: { name: string; slug: string } | null;
@@ -181,9 +204,29 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
   const images = [...row.product_images]
     .sort((a, b) => a.sort_order - b.sort_order)
     .map(({ path, alt }) => ({ path, alt }));
+  // Another size of a product borrows any text it has not been given from the main product,
+  // so the owner writes the key points and details once.
+  let text = { description: row.description, highlights: row.highlights, specs: row.specs, how_to_use: row.how_to_use };
+  if (row.variant_of && Object.values(text).some((value) => !value)) {
+    const { data: main } = await createPublicClient()
+      .from("products")
+      .select("description, highlights, specs, how_to_use")
+      .eq("id", row.variant_of)
+      .maybeSingle();
+    if (main) {
+      text = {
+        description: text.description || main.description,
+        highlights: text.highlights || main.highlights,
+        specs: text.specs || main.specs,
+        how_to_use: text.how_to_use || main.how_to_use,
+      };
+    }
+  }
+
   return {
     ...toSummary(row),
-    description: row.description,
+    main_id: row.variant_of ?? row.id,
+    ...text,
     sku: row.sku,
     barcode: row.barcode,
     images,
@@ -205,6 +248,25 @@ async function getProductSizes(mainId: number): Promise<ProductSize[]> {
   if (error) throw new Error(`Could not load the sizes: ${error.message}`);
   if (data.length < 2) return [];
   return data.map((s) => ({ ...s, price: Number(s.price), mrp: Number(s.mrp) }));
+}
+
+const NO_REVIEWS: ReviewSummary = { count: 0, average: null, stars: { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0 }, reviews: [] };
+
+/** The visible reviews of a product (all its sizes together), newest first, with the figures above them. */
+export async function getProductReviews(mainProductId: number): Promise<ReviewSummary> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG, reviewsTag(mainProductId));
+  const { data, error } = await createPublicClient().rpc("get_product_reviews", { p_product_id: mainProductId, p_limit: 50 });
+  if (error) throw new Error(`Could not load reviews: ${error.message}`);
+  const summary = data as unknown as Partial<ReviewSummary> | null;
+  if (!summary) return NO_REVIEWS;
+  return {
+    count: Number(summary.count ?? 0),
+    average: summary.average === null || summary.average === undefined ? null : Number(summary.average),
+    stars: { ...NO_REVIEWS.stars, ...summary.stars },
+    reviews: summary.reviews ?? [],
+  };
 }
 
 /** Other products from the same category, for the "More from this aisle" shelf (never another size of this one). */

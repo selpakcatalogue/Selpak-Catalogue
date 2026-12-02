@@ -384,6 +384,36 @@ export type Database = {
         }
         Relationships: []
       }
+      delivery_areas: {
+        Row: {
+          created_at: string
+          days_max: number | null
+          days_min: number | null
+          id: number
+          is_serviceable: boolean
+          label: string | null
+          prefix: string
+        }
+        Insert: {
+          created_at?: string
+          days_max?: number | null
+          days_min?: number | null
+          id?: never
+          is_serviceable?: boolean
+          label?: string | null
+          prefix: string
+        }
+        Update: {
+          created_at?: string
+          days_max?: number | null
+          days_min?: number | null
+          id?: never
+          is_serviceable?: boolean
+          label?: string | null
+          prefix?: string
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           body: string | null
@@ -677,6 +707,50 @@ export type Database = {
           },
         ]
       }
+      product_reviews: {
+        Row: {
+          author_name: string
+          body: string | null
+          created_at: string
+          id: number
+          is_hidden: boolean
+          product_id: number
+          rating: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          author_name: string
+          body?: string | null
+          created_at?: string
+          id?: never
+          is_hidden?: boolean
+          product_id: number
+          rating: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          author_name?: string
+          body?: string | null
+          created_at?: string
+          id?: never
+          is_hidden?: boolean
+          product_id?: number
+          rating?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_reviews_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           badge: string | null
@@ -687,15 +761,20 @@ export type Database = {
           deleted_at: string | null
           deleted_by: string | null
           description: string | null
+          highlights: string | null
+          how_to_use: string | null
           id: number
           is_active: boolean
           is_featured: boolean
           mrp: number
           name: string
           price: number
+          rating_avg: number | null
+          rating_count: number
           size_label: string | null
           sku: string | null
           slug: string
+          specs: string | null
           stock: number
           updated_at: string
           variant_of: number | null
@@ -709,15 +788,20 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           description?: string | null
+          highlights?: string | null
+          how_to_use?: string | null
           id?: never
           is_active?: boolean
           is_featured?: boolean
           mrp: number
           name: string
           price: number
+          rating_avg?: number | null
+          rating_count?: number
           size_label?: string | null
           sku?: string | null
           slug: string
+          specs?: string | null
           stock?: number
           updated_at?: string
           variant_of?: number | null
@@ -731,15 +815,20 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           description?: string | null
+          highlights?: string | null
+          how_to_use?: string | null
           id?: never
           is_active?: boolean
           is_featured?: boolean
           mrp?: number
           name?: string
           price?: number
+          rating_avg?: number | null
+          rating_count?: number
           size_label?: string | null
           sku?: string | null
           slug?: string
+          specs?: string | null
           stock?: number
           updated_at?: string
           variant_of?: number | null
@@ -800,6 +889,9 @@ export type Database = {
           announcement: string | null
           announcement_link: string | null
           cod_enabled: boolean
+          delivery_days_max: number
+          delivery_days_min: number
+          delivery_mode: string
           free_shipping_min: number
           hero_image_path: string | null
           hero_subtitle: string | null
@@ -821,6 +913,9 @@ export type Database = {
           announcement?: string | null
           announcement_link?: string | null
           cod_enabled?: boolean
+          delivery_days_max?: number
+          delivery_days_min?: number
+          delivery_mode?: string
           free_shipping_min?: number
           hero_image_path?: string | null
           hero_subtitle?: string | null
@@ -842,6 +937,9 @@ export type Database = {
           announcement?: string | null
           announcement_link?: string | null
           cod_enabled?: boolean
+          delivery_days_max?: number
+          delivery_days_min?: number
+          delivery_mode?: string
           free_shipping_min?: number
           hero_image_path?: string | null
           hero_subtitle?: string | null
@@ -923,6 +1021,7 @@ export type Database = {
           discount: number
         }[]
       }
+      check_pincode: { Args: { p_pincode: string }; Returns: Json }
       create_order: {
         Args: {
           p_address_id: number
@@ -939,6 +1038,11 @@ export type Database = {
         Args: { p_approve: boolean; p_note?: string; p_request_id: number }
         Returns: undefined
       }
+      delete_my_review: { Args: { p_product_id: number }; Returns: number }
+      get_product_reviews: {
+        Args: { p_limit?: number; p_product_id: number }
+        Returns: Json
+      }
       log_admin_action: {
         Args: {
           p_action: string
@@ -949,6 +1053,7 @@ export type Database = {
         Returns: undefined
       }
       my_role: { Args: never; Returns: Database["public"]["Enums"]["app_role"] }
+      my_review_state: { Args: { p_product_id: number }; Returns: Json }
       pay_order_test: {
         Args: { p_order_id: number; p_success: boolean }
         Returns: undefined
@@ -1003,6 +1108,10 @@ export type Database = {
           p_tracking_url: string
         }
         Returns: undefined
+      }
+      submit_review: {
+        Args: { p_body?: string; p_product_id: number; p_rating: number }
+        Returns: number
       }
       trash_orders: { Args: { p_order_id?: number }; Returns: number }
     }

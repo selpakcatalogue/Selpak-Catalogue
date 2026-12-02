@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [{ protocol: "https", hostname: supabaseHost, port: "", pathname: "/storage/v1/object/public/**", search: "" }],
   },
   experimental: {
-    // Room for one 3 MB product photo plus the form fields.
+    // Room for six product photos plus the form fields. The form shrinks each photo to about half a MB first.
     serverActions: { bodySizeLimit: "4mb" },
   },
   async headers() {

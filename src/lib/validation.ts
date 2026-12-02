@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { badSpecLine } from "@/lib/product-content";
 
 /** What a form action returns to the page. */
 export interface FormState {
@@ -55,6 +56,14 @@ const money = (label: string) =>
     .transform((value) => Math.round(value * 100) / 100);
 
 const optionalText = (max: number) => z.string().trim().max(max, `Keep this under ${max} characters.`).optional().default("");
+/** Text typed over several lines. Browsers send line ends as two characters; count them as one, like the database does. */
+const optionalLines = (max: number) =>
+  z
+    .string()
+    .transform((value) => value.replace(/\r\n?/g, "\n").trim())
+    .pipe(z.string().max(max, `Keep this under ${max} characters.`))
+    .optional()
+    .default("");
 const checkbox = z.preprocess((value) => value === "on" || value === "true" || value === true, z.boolean());
 
 export const productSchema = z
@@ -63,7 +72,10 @@ export const productSchema = z
     category_id: z.coerce.number({ error: "Choose a category." }).int().positive("Choose a category."),
     brand: optionalText(60),
     size_label: optionalText(60),
-    description: optionalText(2000),
+    description: optionalLines(2000),
+    highlights: optionalLines(800),
+    specs: optionalLines(1500).refine((value) => badSpecLine(value) === null, { message: "Write every line as Label: Value, for example Material: 2 ply paper." }),
+    how_to_use: optionalLines(1000),
     sku: optionalText(40),
     barcode: optionalText(20),
     mrp: money("MRP"),
@@ -127,6 +139,37 @@ export const collectionSchema = z.object({
   show_on_home: checkbox,
   is_active: checkbox,
 });
+
+export const reviewSchema = z.object({
+  product_id: z.coerce.number().int().positive(),
+  rating: z.coerce.number({ error: "Choose a rating from 1 to 5 stars." }).int("Choose a rating from 1 to 5 stars.").min(1, "Choose a rating from 1 to 5 stars.").max(5, "Choose a rating from 1 to 5 stars."),
+  body: optionalLines(1000),
+});
+
+const days = (label: string) =>
+  z.coerce.number({ error: `Enter ${label} as a whole number of days.` }).int(`Enter ${label} as a whole number of days.`).min(0, "This cannot be less than 0.").max(60, "Use 60 days or fewer.");
+const optionalDays = z.preprocess(
+  (value) => (value === "" || value === undefined ? undefined : value),
+  z.coerce.number({ error: "Enter a whole number of days, or leave it empty." }).int("Enter a whole number of days, or leave it empty.").min(0, "This cannot be less than 0.").max(60, "Use 60 days or fewer.").optional(),
+);
+
+export const deliverySettingsSchema = z
+  .object({
+    delivery_mode: z.enum(["everywhere", "listed"], { error: "Choose where you deliver." }),
+    delivery_days_min: days("the fastest delivery"),
+    delivery_days_max: days("the slowest delivery"),
+  })
+  .refine((v) => v.delivery_days_min <= v.delivery_days_max, { path: ["delivery_days_max"], message: "The slowest delivery cannot be quicker than the fastest." });
+
+export const deliveryAreaSchema = z
+  .object({
+    prefix: z.string().trim().regex(/^[1-9]\d{0,5}$/, "Enter a 6-digit PIN code, or its first digits (for example 400)."),
+    label: optionalText(60),
+    is_serviceable: z.enum(["yes", "no"], { error: "Choose whether you deliver there." }),
+    days_min: optionalDays,
+    days_max: optionalDays,
+  })
+  .refine((v) => v.days_min === undefined || v.days_max === undefined || v.days_min <= v.days_max, { path: ["days_max"], message: "The slowest delivery cannot be quicker than the fastest." });
 
 export const settingsSchema = z.object({
   store_name: z.string().trim().min(2, "Enter the store name.").max(60, "Keep the name under 60 characters."),

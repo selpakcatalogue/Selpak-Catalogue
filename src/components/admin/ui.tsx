@@ -65,10 +65,21 @@ export function Toggle({ name, label, hint, defaultChecked }: { name: string; la
   );
 }
 
-export function SubmitButton({ children, pendingText = "Saving", className }: { children: React.ReactNode; pendingText?: string; className?: string }) {
+export function SubmitButton({
+  children,
+  pendingText = "Saving",
+  className,
+  disabled = false,
+}: {
+  children: React.ReactNode;
+  pendingText?: string;
+  className?: string;
+  /** Hold the form back for a moment, for example while photos are being prepared. */
+  disabled?: boolean;
+}) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending} className={cn(primaryButton, className)}>
+    <button type="submit" disabled={pending || disabled} className={cn(primaryButton, className)}>
       {pending ? pendingText : children}
     </button>
   );

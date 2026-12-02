@@ -29,7 +29,7 @@ export default function AdminLoginPage({ searchParams }: PageProps<"/admin/login
     <main id="main" className="hero-bg flex flex-1 items-center justify-center px-4 py-12">
       <div className="w-full max-w-md rounded-2xl bg-card p-6 text-foreground shadow-card sm:p-8">
         <div className="mb-6 flex items-center gap-3">
-          <Image src="/logo.png" alt="" width={250} height={208} className="h-12 w-auto" />
+          <Image src="/logo.png" alt="" width={250} height={208} loading="eager" className="h-12 w-auto" />
           <div>
             <h1 className="text-2xl font-bold">Admin sign in</h1>
             <p className="text-sm text-muted-foreground">{ADMIN_BRAND} store management</p>

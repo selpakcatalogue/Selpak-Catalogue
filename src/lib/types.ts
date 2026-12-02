@@ -19,6 +19,10 @@ export interface StoreSettings {
   cod_enabled: boolean;
   online_payment_enabled: boolean;
   payment_test_mode: boolean;
+  /** "everywhere": every PIN code unless a rule says no. "listed": only PIN codes with a rule. */
+  delivery_mode: "everywhere" | "listed";
+  delivery_days_min: number;
+  delivery_days_max: number;
 }
 
 export interface Category {
@@ -61,6 +65,9 @@ export interface ProductSummary {
   image: ProductImage | null;
   /** How many other sizes of this product are on sale (0 when it comes in one size). */
   other_sizes: number;
+  /** Average of the visible reviews, one decimal; null until the first review. */
+  rating_avg: number | null;
+  rating_count: number;
 }
 
 /** One size of a product, for the size buttons on the product page. */
@@ -74,7 +81,14 @@ export interface ProductSize {
 }
 
 export interface ProductDetail extends ProductSummary {
+  /** The product its reviews are kept on: itself, or the main product when this is another size. */
+  main_id: number;
   description: string | null;
+  /** Key points, one per line. */
+  highlights: string | null;
+  /** Extra details, one "Label: Value" per line. */
+  specs: string | null;
+  how_to_use: string | null;
   sku: string | null;
   barcode: string | null;
   images: ProductImage[];
@@ -84,7 +98,7 @@ export interface ProductDetail extends ProductSummary {
   sizes: ProductSize[];
 }
 
-export type ProductSort = "featured" | "price-asc" | "price-desc" | "newest" | "name";
+export type ProductSort = "featured" | "price-asc" | "price-desc" | "newest" | "name" | "rating";
 
 export interface ProductFilter {
   categoryId?: number;
@@ -102,6 +116,41 @@ export interface ProductPage {
   total: number;
   page: number;
   pageSize: number;
+}
+
+export interface Review {
+  id: number;
+  rating: number;
+  body: string | null;
+  author_name: string;
+  created_at: string;
+}
+
+/** A product's visible reviews with the figures shown above them. */
+export interface ReviewSummary {
+  count: number;
+  average: number | null;
+  /** How many reviews gave 5, 4, 3, 2 and 1 stars. */
+  stars: Record<"1" | "2" | "3" | "4" | "5", number>;
+  reviews: Review[];
+}
+
+/** What the review form needs to know about the signed-in customer. */
+export interface MyReviewState {
+  can_review: boolean;
+  reason: "signed_out" | "not_found" | "not_bought" | null;
+  rating?: number | null;
+  body?: string | null;
+  is_hidden?: boolean;
+}
+
+/** The answer to "do you deliver to this PIN code?" */
+export interface PincodeAnswer {
+  valid: boolean;
+  serviceable: boolean;
+  days_min?: number;
+  days_max?: number;
+  label?: string | null;
 }
 
 export interface HomeCollection {

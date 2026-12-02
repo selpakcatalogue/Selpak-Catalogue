@@ -5,6 +5,7 @@ import type { ProductSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { AddToCart } from "./add-to-cart";
 import { PriceTag } from "./price-tag";
+import { RatingLine } from "./stars";
 import { WishlistButton } from "./wishlist-button";
 
 /** Product card: photo in a pale blue well, offer badge, name, pack size, then price and the Add button. */
@@ -44,6 +45,7 @@ export function ProductTile({ product, eager = false }: { product: ProductSummar
             </span>
           )}
         </p>
+        <RatingLine average={product.rating_avg} count={product.rating_count} />
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
           <PriceTag mrp={product.mrp} price={product.price} />
           <AddToCart productId={product.id} name={title} stock={product.stock} />

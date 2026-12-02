@@ -3,7 +3,9 @@
 import { useActionState } from "react";
 import { AddressForm, type AddressValues } from "@/components/account/address-form";
 import { placeOrder } from "@/lib/actions/checkout";
+import { deliveryDays } from "@/lib/delivery";
 import { formatPrice } from "@/lib/format";
+import type { PincodeAnswer } from "@/lib/types";
 import type { FormState } from "@/lib/validation";
 
 interface Address extends AddressValues {
@@ -16,6 +18,7 @@ const option = "flex cursor-pointer items-start gap-3 rounded-lg border p-4 has-
 
 export function CheckoutForm({
   addresses,
+  delivery = {},
   total,
   codEnabled,
   onlineEnabled,
@@ -25,6 +28,8 @@ export function CheckoutForm({
   clientToken,
 }: {
   addresses: Address[];
+  /** For each PIN code among the addresses: does the store deliver there, and in how many days. */
+  delivery?: Record<string, PincodeAnswer>;
   total: number;
   codEnabled: boolean;
   onlineEnabled: boolean;
@@ -74,6 +79,14 @@ export function CheckoutForm({
                         {address.line1}
                         {address.line2 ? `, ${address.line2}` : ""}, {address.city}, {address.state} {address.pincode}
                         <span className="block text-muted-foreground">Mobile: {address.phone}</span>
+                        {delivery[address.pincode]?.valid &&
+                          (delivery[address.pincode].serviceable ? (
+                            <span className="mt-1 block font-medium text-success">
+                              Delivery {deliveryDays(delivery[address.pincode].days_min ?? 0, delivery[address.pincode].days_max ?? 0)}
+                            </span>
+                          ) : (
+                            <span className="mt-1 block font-medium text-destructive">We do not deliver to this PIN code yet</span>
+                          ))}
                       </span>
                     </label>
                   ))}

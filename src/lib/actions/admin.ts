@@ -22,7 +22,8 @@ import {
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+// The product form shrinks every photo in the browser to well under this before it is sent.
+const MAX_IMAGE_BYTES = 1024 * 1024;
 const MAX_IMAGES_PER_PRODUCT = 6;
 
 /** Reads the first bytes of the file itself, so a renamed file cannot pass as a picture. */
@@ -39,7 +40,7 @@ const MIME = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" } as cons
 
 /** Uploads one picture to Storage and returns its path, or a message explaining why it was refused. */
 async function uploadImage(supabase: Supabase, file: File, folder: string): Promise<{ path: string } | { error: string }> {
-  if (file.size > MAX_IMAGE_BYTES) return { error: `"${file.name}" is larger than 3 MB. Choose a smaller photo.` };
+  if (file.size > MAX_IMAGE_BYTES) return { error: `"${file.name}" is larger than 1 MB. Choose it again in the form, which makes photos smaller for you.` };
   const ext = await imageExtension(file);
   if (!ext) return { error: `"${file.name}" is not a PNG, JPG or WebP photo.` };
   const path = `${folder}/${randomUUID()}.${ext}`;
@@ -97,6 +98,9 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     brand_id: number | null;
     size_label: string | null;
     description: string | null;
+    highlights: string | null;
+    specs: string | null;
+    how_to_use: string | null;
     sku: string | null;
     barcode: string | null;
     mrp: number;
@@ -112,6 +116,9 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     brand_id: brandId,
     size_label: values.size_label || null,
     description: values.description || null,
+    highlights: values.highlights || null,
+    specs: values.specs || null,
+    how_to_use: values.how_to_use || null,
     sku: values.sku || null,
     barcode: values.barcode || null,
     mrp: values.mrp,

@@ -23,13 +23,8 @@ export async function generateMetadata({ params }: PageProps<"/category/[slug]">
   };
 }
 
-async function CategoryContent({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ slug: string }>;
-  searchParams: Promise<RawSearchParams>;
-}) {
+/** Name, description and subcategory chips. Depends only on the address, so it shows at once. */
+async function CategoryHeader({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const categories = await getCategories();
   const category = categories.find((c) => c.slug === slug);
@@ -65,8 +60,10 @@ async function CategoryContent({
           <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
             {[{ ...main, name: `All ${main.name}` }, ...subcategories].map((c) => (
               <li key={c.id}>
+                {/* Moving between a category and its subcategories is the common step here, so those pages are fetched ahead. */}
                 <Link
                   href={`/category/${c.slug}`}
+                  prefetch
                   aria-current={c.id === category.id ? "page" : undefined}
                   className={cn(chip, c.id === category.id ? "border-primary bg-primary text-primary-foreground" : "bg-card text-ink hover:border-primary")}
                 >
@@ -77,19 +74,44 @@ async function CategoryContent({
           </ul>
         </nav>
       )}
-      <div className="mt-6">
-        <Listing searchParams={await searchParams} basePath={`/category/${category.slug}`} fixedCategorySlug={category.slug} />
-      </div>
     </>
+  );
+}
+
+/** The products. Reads the filters from the address, so it is rendered for each request. */
+async function CategoryProducts({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<RawSearchParams>;
+}) {
+  const { slug } = await params;
+  const category = (await getCategories()).find((c) => c.slug === slug);
+  if (!category) return null; // the heading above already answers "not found"
+  return <Listing searchParams={await searchParams} basePath={`/category/${category.slug}`} fixedCategorySlug={category.slug} />;
+}
+
+function HeaderSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading category">
+      <div className="h-4 w-40 rounded bg-secondary" />
+      <div className="mt-4 h-9 w-64 rounded bg-secondary" />
+    </div>
   );
 }
 
 export default function CategoryPage({ params, searchParams }: PageProps<"/category/[slug]">) {
   return (
     <div className="shell py-8">
-      <Suspense fallback={<ListingSkeleton />}>
-        <CategoryContent params={params} searchParams={searchParams} />
+      <Suspense fallback={<HeaderSkeleton />}>
+        <CategoryHeader params={params} />
       </Suspense>
+      <div className="mt-6">
+        <Suspense fallback={<ListingSkeleton />}>
+          <CategoryProducts params={params} searchParams={searchParams} />
+        </Suspense>
+      </div>
     </div>
   );
 }
