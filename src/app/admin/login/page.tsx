@@ -4,7 +4,7 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 import { AdminLoginForm } from "@/components/admin/login-form";
 import { getStaff } from "@/lib/admin";
-import { getSettings } from "@/lib/catalog";
+import { ADMIN_BRAND } from "@/lib/brand";
 import { SITE_URL } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Admin sign in" };
@@ -24,8 +24,7 @@ async function LoginContent({ searchParams }: { searchParams: Promise<Record<str
 }
 
 /** The admin panel's own sign-in page. Customers sign in at /login. */
-export default async function AdminLoginPage({ searchParams }: PageProps<"/admin/login">) {
-  const settings = await getSettings();
+export default function AdminLoginPage({ searchParams }: PageProps<"/admin/login">) {
   return (
     <main id="main" className="hero-bg flex flex-1 items-center justify-center px-4 py-12">
       <div className="w-full max-w-md rounded-2xl bg-card p-6 text-foreground shadow-card sm:p-8">
@@ -33,7 +32,7 @@ export default async function AdminLoginPage({ searchParams }: PageProps<"/admin
           <Image src="/logo.png" alt="" width={250} height={208} className="h-12 w-auto" />
           <div>
             <h1 className="text-2xl font-bold">Admin sign in</h1>
-            <p className="text-sm text-muted-foreground">{settings.store_name} store management</p>
+            <p className="text-sm text-muted-foreground">{ADMIN_BRAND} store management</p>
           </div>
         </div>
         <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-secondary" aria-busy="true" aria-label="Loading" />}>

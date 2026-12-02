@@ -22,7 +22,8 @@ export function AdminSignOut() {
       className="inline-flex items-center gap-1.5 rounded-full border border-white/30 px-3 py-1.5 text-[#C9D6F2] hover:bg-white/10 hover:text-white disabled:opacity-60"
     >
       <LogOut className="size-4" aria-hidden />
-      Sign out
+      {/* On the narrowest phones only the icon shows; the name stays for screen readers. */}
+      <span className="max-[359px]:sr-only">Sign out</span>
     </button>
   );
 }
