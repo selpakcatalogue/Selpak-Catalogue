@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+// The matcher import also lives in testing/config/vitest.setup.ts; it is repeated here so the
+// types are found when the testing folder is left out (Vercel's build skips it).
+import "@testing-library/jest-dom/vitest";
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { CheckoutSteps } from "./checkout-steps";
