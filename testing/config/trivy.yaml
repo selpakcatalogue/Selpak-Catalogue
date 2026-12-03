@@ -1,0 +1,25 @@
+# Trivy settings for `npm run scan:trivy` (looks for known-vulnerable packages, leaked secrets
+# and risky config files in this folder).
+scan:
+  scanners:
+    - vuln
+    - secret
+    - misconfig
+  skip-dirs:
+    - node_modules
+    - .next
+    - coverage
+    - testing/reports
+    - test-results
+    - .vercel
+  # Local-only files that hold real logins on purpose. They are git-ignored and never leave this computer.
+  skip-files:
+    - .env.local
+    - .env.local.old-project
+    - .test-accounts.local
+severity:
+  - UNKNOWN
+  - LOW
+  - MEDIUM
+  - HIGH
+  - CRITICAL

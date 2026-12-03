@@ -1012,6 +1012,15 @@ export type Database = {
         Args: { p_amount: number; p_product_id: number }
         Returns: number
       }
+      attempt_failed: {
+        Args: { p_email?: string; p_kind: string }
+        Returns: Json
+      }
+      attempt_status: {
+        Args: { p_email?: string; p_kind: string }
+        Returns: Json
+      }
+      attempt_succeeded: { Args: { p_kinds: string[] }; Returns: undefined }
       check_coupon: {
         Args: { p_code: string; p_subtotal: number }
         Returns: {

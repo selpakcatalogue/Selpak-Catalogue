@@ -32,8 +32,12 @@ Storage) and Playwright. Designed to be hosted on Vercel.
 - Optional announcement line at the top of every page, set in Store settings
 - Cart (kept in the browser for guests, in the account after sign-in) and wishlist
 - Register, sign in, profile and delivery addresses; Show/Hide on password boxes
-- Forgot password: an email link to choose a new one (needs your own SMTP sender in Supabase so the
-  email reaches every customer); changing the password asks for the current one
+- Forgot password: a code by email, typed on the same page with the new password (needs your own SMTP
+  sender in Supabase, and the "Reset Password" email template must contain `{{ .Token }}`); changing
+  the password asks for the current one
+- Wrong-try limits: five wrong passwords or codes, then a wait of 15 minutes, then 1 hour, then
+  7 hours, with a countdown. Used on sign-in (store and admin), the reset code, reset emails, and
+  wherever the current password is asked again. See "Wrong-try limits" below
 - Notifications: when the store confirms, packs, ships, delivers or cancels an order, the customer
   sees it under Account → Notifications (no email or SMS yet)
 - Checkout with cash on delivery or online payment in **test mode**
@@ -111,6 +115,32 @@ sender only delivers to members of the Supabase project.
 
 More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
+## Wrong-try limits
+
+After five wrong tries the form makes the person wait: 15 minutes the first time, 1 hour the second,
+7 hours after that. A right answer, or a day without wrong tries, starts the count again. The count
+is kept in the database (`supabase/migrations/0015_attempt_limits.sql`), so closing the page or
+changing browser does not reset it. The code is in `src/lib/attempt-limits.ts`.
+
+| What is counted | Counted for |
+|---|---|
+| Wrong password at sign-in (store and admin) | the email, from the network the tries come from |
+| Wrong code on the forgot-password page | the email, from that network |
+| Reset emails asked for | the email, from that network |
+| Wrong "current password" while signed in | the account |
+
+Signed-out counts include the network address on purpose: a stranger who types wrong codes for
+somebody's email makes only themselves wait, not the owner of that email.
+
+These limits guard the store's own forms. Somebody who talks to the sign-in server directly, without
+the site, is held back by Supabase's own limits instead, so keep those tight in the Supabase
+dashboard (Authentication): a short email code lifetime, and the rate limits for sign-ins and code
+checks. A hard per-account lock inside the sign-in server needs Supabase's password hook, which is
+only on the Team plan.
+
+If the database functions are missing or cannot be reached, the forms work as they did without the
+limits: counting must never be the reason somebody cannot sign in.
+
 ## Admin address
 
 The admin panel can live on its own address, so the store never shows that it exists:
@@ -148,6 +178,37 @@ Tests use Microsoft Edge by default. Set `PW_CHANNEL=chrome` to use Chrome.
 Locally the tests run the admin panel on `http://admin.localhost:<port>` (browsers send `*.localhost`
 to your own computer), so the separate admin address is tested too. Against the live site set both
 `E2E_BASE_URL` (the store) and `E2E_ADMIN_URL` (the admin address).
+
+### Unit tests and coverage
+
+```bash
+npm run test:unit       # fast tests for plain logic (prices, slugs, form validation, category helpers)
+npm run test:coverage   # the same, plus a coverage table; open coverage/index.html for the full report
+```
+
+Unit tests sit next to the code they test (`src/lib/*.test.ts`) and never touch the database.
+Coverage is measured for `src/lib` only: pages, components and server actions are covered by the
+browser tests, which a unit-test coverage tool cannot see.
+
+### Code quality reports
+
+These checks run on your computer only; no code is sent to any service. They report and never
+block `npm run check` or a deploy.
+
+```bash
+npm run quality:lint         # SonarQube's JavaScript/TypeScript rules and security rules, through ESLint
+npm run quality:unused       # exports and files that nothing uses
+npm run quality:duplicates   # copy-pasted code
+npm run quality:audit        # known vulnerabilities in installed packages
+npm run quality              # all four
+```
+
+To scan for passwords or keys committed by mistake, use [gitleaks](https://github.com/gitleaks/gitleaks)
+(a separate program, not an npm package): `gitleaks git . --redact`.
+
+Read `quality:lint` results with judgement. Most findings are style suggestions, and some are wrong
+for this code: for example it asks to rewrite `!(mrp > 0)` as `mrp <= 0`, which would break the
+"not a number" case that a unit test protects.
 
 ## Folders
 

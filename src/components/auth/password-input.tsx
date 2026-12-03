@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import { PASSWORD_MIN_LENGTH } from "@/lib/auth-messages";
 import { cn } from "@/lib/utils";
 
 /** A password box with a Show / Hide button, so people can check what they typed on a phone. */
@@ -33,7 +34,7 @@ export function PasswordInput({
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
-        minLength={autoComplete === "new-password" ? 8 : undefined}
+        minLength={autoComplete === "new-password" ? PASSWORD_MIN_LENGTH : undefined}
         required={required}
         aria-describedby={describedBy}
         aria-invalid={invalid ? true : undefined}

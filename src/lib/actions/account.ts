@@ -1,7 +1,8 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { createPublicClient } from "@/lib/supabase/public";
+import { authError, passwordMatchProblem, passwordProblem } from "@/lib/auth-messages";
+import { currentPasswordProblem } from "@/lib/password-check";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { addressSchema, fieldErrors, formToObject, profileSchema, type FormState } from "@/lib/validation";
 
@@ -96,27 +97,27 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
   const errors: Record<string, string> = {};
   const recovery = await isRecentRecovery();
   if (!recovery && !current) errors.current_password = "Enter your current password.";
-  if (password.length < 8) errors.new_password = "Use at least 8 characters.";
-  else if (password.length > 72) errors.new_password = "Use at most 72 characters.";
-  else if (password !== again) errors.confirm_password = "The two new passwords do not match.";
+  const passwordWrong = passwordProblem(password, "Enter your new password.");
+  if (passwordWrong) errors.new_password = passwordWrong;
+  else {
+    const mismatch = passwordMatchProblem(password, again);
+    if (mismatch) errors.confirm_password = mismatch;
+  }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
   if (!recovery) {
-    const checker = createPublicClient();
-    const { error } = await checker.auth.signInWithPassword({ email, password: current });
-    if (error) {
-      const busy = error.status === 429 || error.message.toLowerCase().includes("rate");
-      return busy ? { ok: false, message: "Too many tries. Wait a minute and try again." } : { ok: false, errors: { current_password: "That is not your current password." } };
-    }
-    await checker.auth.signOut({ scope: "local" });
+    // Wrong answers are counted: after five, the next tries have to wait.
+    const problem = await currentPasswordProblem(supabase, email, current, "That is not your current password.");
+    if (problem) return { ok: false, errors: { current_password: problem } };
   }
 
   const { error } = await supabase.auth.updateUser({ password });
   if (error) {
-    const message = error.message.toLowerCase();
-    if (message.includes("different") || message.includes("same")) return { ok: false, errors: { new_password: "Choose a password different from your current one." } };
-    if (message.includes("weak") || message.includes("pwned") || message.includes("known")) return { ok: false, errors: { new_password: "This password is too easy to guess. Choose another." } };
-    return { ok: false, message: "Could not change the password. Sign out, sign in again and retry." };
+    // A password the server refuses can be too weak, the same as the old one, or too long.
+    // Each one gets its own words instead of one message for all of them.
+    const { message, field } = authError(error.message, "password");
+    if (field === "password") return { ok: false, errors: { new_password: message } };
+    return { ok: false, message };
   }
   refresh();
   return { ok: true, message: "Password changed. Use the new password next time you sign in." };

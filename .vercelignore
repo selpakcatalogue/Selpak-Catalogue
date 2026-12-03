@@ -10,3 +10,13 @@ playwright-report
 playwright.config.ts
 .playwright-mcp
 docs
+
+# Local testing toolkit: not needed to build or run the site.
+testing
+cypress
+cypress.config.ts
+coverage
+sonar-project.properties
+.env.sonar.local
+.env.local.old-project
+.scannerwork

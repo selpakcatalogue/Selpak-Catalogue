@@ -1,0 +1,19 @@
+meta {
+  name: Robots
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/robots.txt
+  body: none
+  auth: none
+}
+
+tests {
+  test("keeps private pages out of search engines", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.contain("Disallow: /checkout");
+    expect(res.getBody()).to.contain("Disallow: /account");
+  });
+}

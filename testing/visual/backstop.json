@@ -1,0 +1,30 @@
+{
+  "id": "household-store",
+  "viewports": [
+    { "label": "phone", "width": 390, "height": 800 },
+    { "label": "desktop", "width": 1280, "height": 900 }
+  ],
+  "scenarios": [
+    { "label": "home", "url": "http://localhost:3200/", "delay": 1500, "misMatchThreshold": 0.3, "requireSameDimensions": false },
+    { "label": "categories", "url": "http://localhost:3200/categories", "delay": 1500, "misMatchThreshold": 0.3, "requireSameDimensions": false },
+    { "label": "login", "url": "http://localhost:3200/login", "delay": 1500, "misMatchThreshold": 0.3, "requireSameDimensions": false },
+    { "label": "contact", "url": "http://localhost:3200/contact", "delay": 1500, "misMatchThreshold": 0.3, "requireSameDimensions": false }
+  ],
+  "paths": {
+    "bitmaps_reference": "testing/visual/backstop_data/reference",
+    "bitmaps_test": "testing/reports/backstop/bitmaps_test",
+    "engine_scripts": "testing/visual/backstop_data/engine_scripts",
+    "html_report": "testing/reports/backstop/html_report",
+    "ci_report": "testing/reports/backstop/ci_report"
+  },
+  "report": ["CI"],
+  "engine": "puppeteer",
+  "engineOptions": {
+    "executablePath": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "args": ["--no-sandbox"]
+  },
+  "asyncCaptureLimit": 2,
+  "asyncCompareLimit": 10,
+  "debug": false,
+  "debugWindow": false
+}

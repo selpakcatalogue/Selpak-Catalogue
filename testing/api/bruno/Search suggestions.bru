@@ -1,0 +1,28 @@
+meta {
+  name: Search suggestions
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/search?q=toilet
+  body: none
+  auth: none
+}
+
+params:query {
+  q: toilet
+}
+
+tests {
+  test("answers 200 with JSON", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader("content-type")).to.contain("application/json");
+  });
+
+  test("returns categories and products", function () {
+    const body = res.getBody();
+    expect(body.categories).to.be.an("array");
+    expect(body.products).to.be.an("array");
+  });
+}

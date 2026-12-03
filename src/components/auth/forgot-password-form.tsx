@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { LockNotice, useLock } from "@/components/auth/lock-notice";
 import { PasswordInput } from "@/components/auth/password-input";
+import { attemptFailed, attemptStatus, attemptSucceeded, CLEARED_BY_SIGN_IN, withTriesLeft } from "@/lib/attempt-limits";
+import { authError, emailProblem, isWrongCode, passwordMatchProblem, passwordProblem, PASSWORD_RULE_HINT, resetCodeError } from "@/lib/auth-messages";
 import { createClient } from "@/lib/supabase/client";
 
 const field = "h-12 w-full rounded-md border border-input bg-card px-3 text-base";
@@ -45,6 +48,10 @@ export function ForgotPasswordForm() {
   const [email, setEmail] = useState<string | null>(null);
   const [wait, setWait] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  // Two separate waits: one for wrong codes, one for asking for too many emails.
+  // Somebody who asked for too many emails may still type the code they already have.
+  const codeLock = useLock();
+  const sendLock = useLock();
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -54,6 +61,14 @@ export function ForgotPasswordForm() {
 
   async function sendCode(to: string): Promise<boolean> {
     setPending(true);
+    // Every email counts, so nobody can fill an inbox with codes. The fifth is still sent; the sixth waits.
+    const gate = await attemptFailed(supabase, "reset_send", to);
+    if (!gate.allowed) {
+      setPending(false);
+      sendLock.start(gate.waitMs, "codes");
+      return false;
+    }
+    sendLock.clear();
     const { error: failure } = await supabase.auth.resetPasswordForEmail(to);
     setPending(false);
     if (failure && (failure.status === 429 || failure.message.toLowerCase().includes("rate"))) {
@@ -68,7 +83,8 @@ export function ForgotPasswordForm() {
     event.preventDefault();
     const value = String(new FormData(event.currentTarget).get("email") ?? "").trim().toLowerCase();
     setError(null);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return setError("Enter a valid email address.");
+    const emailWrong = emailProblem(value);
+    if (emailWrong) return setError(emailWrong);
     if (await sendCode(value)) setEmail(value);
   }
 
@@ -81,37 +97,59 @@ export function ForgotPasswordForm() {
     const again = String(data.get("confirm_password") ?? "");
     const errors: Record<string, string> = {};
     if (!/^\d{6,8}$/.test(code)) errors.code = "Enter the code from the email (only numbers).";
-    if (password.length < 8) errors.new_password = "Use at least 8 characters.";
-    else if (password.length > 72) errors.new_password = "Use at most 72 characters.";
-    else if (password !== again) errors.confirm_password = "The two passwords do not match.";
+    const passwordWrong = passwordProblem(password, "Enter your new password.");
+    if (passwordWrong) errors.new_password = passwordWrong;
+    else {
+      const mismatch = passwordMatchProblem(password, again);
+      if (mismatch) errors.confirm_password = mismatch;
+    }
     setFieldErrors(errors);
     setError(null);
     setNotice(null);
     if (Object.keys(errors).length) return;
 
     setPending(true);
+    // Still waiting after too many wrong codes? Then even the right code has to wait.
+    const gate = await attemptStatus(supabase, "reset_code", email);
+    if (!gate.allowed) {
+      setPending(false);
+      codeLock.start(gate.waitMs);
+      return;
+    }
     const { error: codeError } = await supabase.auth.verifyOtp({ email, token: code, type: "recovery" });
     if (codeError) {
+      // Only a refused code counts as a wrong try; a busy server does not.
+      const after = isWrongCode(codeError.message) ? await attemptFailed(supabase, "reset_code", email) : null;
       setPending(false);
-      const expired = codeError.message.toLowerCase().includes("expired");
-      setFieldErrors({ code: expired ? "This code has expired. Send a new one below." : "That code is not right. Check the email and try again." });
+      if (after && after.waitMs > 0) codeLock.start(after.waitMs);
+      else setFieldErrors({ code: withTriesLeft(resetCodeError(codeError.message), after?.left ?? null) });
       return;
     }
     const { error: saveError } = await supabase.auth.updateUser({ password });
     if (saveError) {
+      // The code was right, so the wrong-code count starts again.
+      await attemptSucceeded(supabase, ["reset_code"]);
       setPending(false);
-      const same = saveError.message.toLowerCase().includes("different");
-      setFieldErrors(same ? { new_password: "Choose a password you have not used here before." } : {});
-      if (!same) setError("Could not save the new password. Try again.");
+      // A password the server refuses can be too weak, the same as the old one, or too long.
+      // Each one gets its own words instead of one message for all of them.
+      const { message, field: fieldName } = authError(saveError.message, "reset");
+      if (fieldName) setFieldErrors({ [fieldName]: message });
+      else setError(message);
+      // The one-time code was spent by the check above, so it cannot be used a second time.
+      // Send a fresh one, otherwise the next attempt is refused with "that code is not right"
+      // and the shopper never learns that the password was the real problem.
+      if (await sendCode(email)) setNotice("We sent a new code so you can try again.");
       return;
     }
+    // They proved the email is theirs: every count for it starts again, the sign-in one too.
+    await attemptSucceeded(supabase, CLEARED_BY_SIGN_IN);
     // A full page load so every part of the site sees the new sign-in.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/account?password=changed");
   }
 
   async function onResend() {
-    if (!email || wait > 0) return;
+    if (!email || wait > 0 || sendLock.locked) return;
     setError(null);
     setNotice(null);
     if (await sendCode(email)) setNotice("A new code is on its way.");
@@ -144,7 +182,7 @@ export function ForgotPasswordForm() {
             </p>
           )}
         </div>
-        <NewPassword id="reset-new" name="new_password" label="New password" hint="At least 8 characters." error={fieldErrors.new_password} />
+        <NewPassword id="reset-new" name="new_password" label="New password" hint={PASSWORD_RULE_HINT} error={fieldErrors.new_password} />
         <NewPassword id="reset-again" name="confirm_password" label="New password again" error={fieldErrors.confirm_password} />
         {error && (
           <p role="alert" className="rounded-md bg-destructive-soft p-3 text-sm font-medium text-destructive">
@@ -156,11 +194,13 @@ export function ForgotPasswordForm() {
             {notice}
           </p>
         )}
-        <button type="submit" disabled={pending} className={button}>
+        {codeLock.lock && <LockNotice lock={codeLock.lock} />}
+        {sendLock.lock && <LockNotice lock={sendLock.lock} />}
+        <button type="submit" disabled={pending || codeLock.locked} className={button}>
           {pending ? "Saving" : "Save new password"}
         </button>
         <div className="flex flex-wrap justify-between gap-2 text-sm">
-          <button type="button" onClick={onResend} disabled={pending || wait > 0} className="font-semibold text-primary hover:underline disabled:text-muted-foreground disabled:no-underline">
+          <button type="button" onClick={onResend} disabled={pending || wait > 0 || sendLock.locked} className="font-semibold text-primary hover:underline disabled:text-muted-foreground disabled:no-underline">
             {wait > 0 ? `Send a new code in ${wait}s` : "Send a new code"}
           </button>
           <button
@@ -169,6 +209,9 @@ export function ForgotPasswordForm() {
               setEmail(null);
               setFieldErrors({});
               setError(null);
+              // The waits belong to the email address, so another address starts clean.
+              codeLock.clear();
+              sendLock.clear();
             }}
             className="font-semibold text-primary hover:underline"
           >
@@ -192,6 +235,8 @@ export function ForgotPasswordForm() {
           {error}
         </p>
       )}
+      {sendLock.lock && <LockNotice lock={sendLock.lock} />}
+      {/* Not disabled while waiting: the wait belongs to one email, and another one may be typed. */}
       <button type="submit" disabled={pending} className={button}>
         {pending ? "Sending" : "Send me a code"}
       </button>

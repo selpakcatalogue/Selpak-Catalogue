@@ -3,7 +3,10 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { mergeLocalCartToAccount } from "@/components/providers/shop-provider";
+import { attemptFailed, attemptStatus, attemptSucceeded, CLEARED_BY_SIGN_IN, withTriesLeft } from "@/lib/attempt-limits";
+import { authError, emailProblem, isWrongSignIn, passwordProblem, PASSWORD_RULE_HINT } from "@/lib/auth-messages";
 import { createClient } from "@/lib/supabase/client";
+import { LockNotice, useLock } from "./lock-notice";
 import { PasswordInput } from "./password-input";
 
 const field = "h-12 w-full rounded-md border border-input bg-card px-3 text-base";
@@ -14,15 +17,14 @@ function safeNext(value: string | null): string {
   return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/account";
 }
 
-function friendlyError(message: string): string {
-  const m = message.toLowerCase();
-  if (m.includes("invalid login")) return "Email or password is not correct.";
-  if (m.includes("already registered") || m.includes("already been registered")) return "An account with this email already exists. Sign in instead.";
-  if (m.includes("email not confirmed")) return "Confirm your email first. Open the link we sent to your inbox.";
-  if (m.includes("rate limit") || m.includes("too many")) return "Too many tries. Wait a minute and try again.";
-  if (m.includes("password")) return "Use a password with at least 8 characters.";
-  if (m.includes("invalid") && m.includes("email")) return "Enter a valid email address.";
-  return "Something went wrong. Check your connection and try again.";
+/** The message under an input, wired to that input so a screen reader reads it out. */
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="mt-1 text-sm text-destructive">
+      {message}
+    </p>
+  );
 }
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
@@ -39,7 +41,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const linkFailed = params.get("error") === "link";
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [checkEmail, setCheckEmail] = useState<string | null>(null);
+  // The wait after too many wrong passwords. It belongs to the email that was typed.
+  const lock = useLock();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,11 +54,35 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     const fullName = String(form.get("full_name") ?? "").trim();
 
     setError(null);
-    if (mode === "register" && fullName.length < 2) return setError("Enter your full name.");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError("Enter a valid email address.");
-    if (password.length < 8) return setError("Use a password with at least 8 characters.");
+    const problems: Record<string, string> = {};
+    const emailWrong = emailProblem(email);
+    if (emailWrong) problems.email = emailWrong;
+    if (mode === "register") {
+      if (fullName.length < 2) problems.full_name = "Enter your full name.";
+      const passwordWrong = passwordProblem(password);
+      if (passwordWrong) problems.password = passwordWrong;
+    } else if (!password) {
+      // The length rule is a rule for choosing a new password. At sign-in the shopper cannot
+      // change it, so a password that fails the rule is simply a password that is not right.
+      problems.password = "Enter your password.";
+    }
+    if (Object.keys(problems).length > 0) {
+      setFieldErrors(problems);
+      return;
+    }
+    setFieldErrors({});
 
     setPending(true);
+    if (mode === "login") {
+      // Still waiting after too many wrong passwords? Then even the right one has to wait.
+      const gate = await attemptStatus(supabase, "password", email);
+      if (!gate.allowed) {
+        setPending(false);
+        lock.start(gate.waitMs);
+        return;
+      }
+      lock.clear();
+    }
     const result =
       mode === "login"
         ? await supabase.auth.signInWithPassword({ email, password })
@@ -67,8 +96,18 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           });
 
     if (result.error) {
+      // Only a wrong email or password counts as a wrong try; a lost connection does not.
+      const after = mode === "login" && isWrongSignIn(result.error.message) ? await attemptFailed(supabase, "password", email) : null;
       setPending(false);
-      return setError(friendlyError(result.error.message));
+      if (after && after.waitMs > 0) {
+        lock.start(after.waitMs);
+        return;
+      }
+      const { message, field: fieldName } = authError(result.error.message, mode);
+      const text = withTriesLeft(message, after?.left ?? null);
+      if (fieldName) setFieldErrors({ [fieldName]: text });
+      else setError(text);
+      return;
     }
     if (!result.data.session || !result.data.user) {
       // Sign-up worked but the store asks people to confirm their email first.
@@ -76,6 +115,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       return setCheckEmail(email);
     }
 
+    if (mode === "login") await attemptSucceeded(supabase, CLEARED_BY_SIGN_IN);
     await mergeLocalCartToAccount(supabase, result.data.user.id);
     // A full page load, not a client-side move: pages fetched ahead of time while signed out
     // (for example /account answering "please sign in") must not be reused after signing in.
@@ -95,6 +135,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
   const other = mode === "login" ? "/register" : "/login";
   const otherHref = next === "/account" ? other : `${other}?next=${encodeURIComponent(next)}`;
+  const passwordDescribedBy = [mode === "register" ? "password-hint" : null, fieldErrors.password ? "password-error" : null].filter(Boolean).join(" ") || undefined;
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -103,14 +144,35 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           <label htmlFor="full_name" className={label}>
             Full name
           </label>
-          <input id="full_name" name="full_name" type="text" autoComplete="name" required className={field} />
+          <input
+            id="full_name"
+            name="full_name"
+            type="text"
+            autoComplete="name"
+            required
+            aria-invalid={fieldErrors.full_name ? true : undefined}
+            aria-describedby={fieldErrors.full_name ? "full_name-error" : undefined}
+            className={field}
+          />
+          <FieldError id="full_name-error" message={fieldErrors.full_name} />
         </div>
       )}
       <div>
         <label htmlFor="email" className={label}>
           Email
         </label>
-        <input id="email" name="email" type="email" autoComplete="email" inputMode="email" required className={field} />
+        <input
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          required
+          aria-invalid={fieldErrors.email ? true : undefined}
+          aria-describedby={fieldErrors.email ? "email-error" : undefined}
+          className={field}
+        />
+        <FieldError id="email-error" message={fieldErrors.email} />
       </div>
       <div>
         <label htmlFor="password" className={label}>
@@ -119,15 +181,17 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         <PasswordInput
           id="password"
           name="password"
-          autoComplete={mode === "login" ? "current-password" : "new-password"}
-          describedBy={mode === "register" ? "password-hint" : undefined}
+          autoComplete={mode === "register" ? "new-password" : "current-password"}
+          describedBy={passwordDescribedBy}
+          invalid={Boolean(fieldErrors.password)}
           className={field}
         />
         {mode === "register" && (
           <p id="password-hint" className="mt-1.5 text-xs text-muted-foreground">
-            At least 8 characters.
+            {PASSWORD_RULE_HINT}
           </p>
         )}
+        <FieldError id="password-error" message={fieldErrors.password} />
       </div>
 
       {error && (
@@ -135,7 +199,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           {error}
         </p>
       )}
-      {!error && linkFailed && (
+      {lock.lock && <LockNotice lock={lock.lock} />}
+      {!error && !lock.lock && linkFailed && (
         <p role="alert" className="rounded-md bg-warning-soft p-3 text-sm font-medium text-warning">
           That email link has expired or was opened in another browser. Sign in, or{" "}
           <Link href="/forgot-password" className="font-semibold underline">

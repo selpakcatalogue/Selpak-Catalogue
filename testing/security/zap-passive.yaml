@@ -1,0 +1,57 @@
+# OWASP ZAP automation plan: PASSIVE scan only.
+#
+# ZAP opens the public pages like a visitor and reports weaknesses it can see in the answers
+# (missing security headers, cookie flags, information leaks). It does NOT attack:
+#   - no active scan
+#   - forms are never filled in or submitted
+# This matters because the local site reads and writes the REAL Supabase database.
+# Do not add an "activeScan" job here, and do not run ZAP's "Automated Scan" / "Attack" button
+# against this site unless it is connected to a throw-away database.
+#
+# Start the site first:  npx next build && npx next start -p 3200
+# Run:                   npm run scan:zap        (report: testing/reports/security/zap-passive.html)
+env:
+  contexts:
+    - name: store
+      urls:
+        - "http://localhost:3200"
+      includePaths:
+        - "http://localhost:3200.*"
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+
+  - type: spider
+    parameters:
+      context: store
+      url: "http://localhost:3200"
+      maxDuration: 2
+      maxDepth: 3
+      maxChildren: 30
+      postForm: false
+      processForm: false
+      parseComments: false
+      sendRefererHeader: false
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 3
+
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: "${ZAP_REPORT_DIR}"
+      reportFile: zap-passive
+      reportTitle: Household Store, passive scan (local)
+    risks:
+      - high
+      - medium
+      - low
+      - info

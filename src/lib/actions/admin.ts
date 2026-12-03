@@ -7,7 +7,7 @@ import { getStaff, logAction, NOT_ALLOWED } from "@/lib/admin";
 import { CATALOG_TAG } from "@/lib/catalog";
 import { PRODUCT_IMAGES_BUCKET } from "@/lib/env";
 import { slugify } from "@/lib/format";
-import { createPublicClient } from "@/lib/supabase/public";
+import { currentPasswordProblem } from "@/lib/password-check";
 import type { createClient } from "@/lib/supabase/server";
 import {
   categorySchema,
@@ -437,11 +437,8 @@ async function passwordProblem(supabase: Supabase, password: string): Promise<st
   const { data: claims } = await supabase.auth.getClaims();
   const email = typeof claims?.claims?.email === "string" ? claims.claims.email : null;
   if (!email) return "Your session ended. Sign in again.";
-  const checker = createPublicClient();
-  const { error } = await checker.auth.signInWithPassword({ email, password });
-  if (error) return error.message.toLowerCase().includes("rate") || error.status === 429 ? "Too many tries. Wait a minute and try again." : "That password is not correct.";
-  await checker.auth.signOut({ scope: "local" });
-  return null;
+  // Wrong answers are counted: after five, the next tries have to wait.
+  return currentPasswordProblem(supabase, email, password, "That password is not correct.");
 }
 
 /** Admin: remove a product or category in the Recycle Bin for good, after typing the password again. */

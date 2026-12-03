@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { PasswordInput } from "@/components/auth/password-input";
+import { PASSWORD_RULE_HINT } from "@/lib/auth-messages";
 import { changePassword } from "@/lib/actions/account";
 import type { FormState } from "@/lib/validation";
 
@@ -50,7 +51,7 @@ export function PasswordForm({ recovery = false }: { recovery?: boolean }) {
           describedBy={e.new_password ? "new-password-error new-password-hint" : "new-password-hint"}
         />
         <p id="new-password-hint" className="mt-1 text-xs text-muted-foreground">
-          At least 8 characters.
+          {PASSWORD_RULE_HINT}
         </p>
         <FieldError id="new-password-error" message={e.new_password} />
       </div>

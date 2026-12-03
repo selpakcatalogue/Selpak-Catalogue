@@ -1,0 +1,9 @@
+{
+  "standard": "WCAG2AA",
+  "timeout": 90000,
+  "wait": 1500,
+  "chromeLaunchConfig": {
+    "executablePath": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "args": ["--no-sandbox"]
+  }
+}

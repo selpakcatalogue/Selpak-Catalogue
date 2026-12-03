@@ -1,0 +1,32 @@
+# COPY TO: the project root, as browserstack.yml   (only after creating a BrowserStack account)
+# Username and access key are read from the environment variables BROWSERSTACK_USERNAME and
+# BROWSERSTACK_ACCESS_KEY. Never write them in this file.
+projectName: Household Store
+buildName: read-only checks
+buildIdentifier: "#${BUILD_NUMBER}"
+
+platforms:
+  - os: Windows
+    osVersion: 11
+    browserName: chrome
+    browserVersion: latest
+  - os: OS X
+    osVersion: Sonoma
+    browserName: playwright-webkit
+    browserVersion: latest
+  - deviceName: Samsung Galaxy S23
+    osVersion: 13.0
+    browserName: chrome
+  - deviceName: iPhone 15
+    osVersion: 17
+    browserName: safari
+
+parallelsPerPlatform: 1
+
+# true = BrowserStack reaches http://localhost:3200 on this computer through a tunnel.
+# Set to false when TEST_BASE_URL points at the deployed site.
+browserstackLocal: true
+
+debug: false
+networkLogs: false
+consoleLogs: errors

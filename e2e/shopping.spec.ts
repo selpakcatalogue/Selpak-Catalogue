@@ -243,7 +243,7 @@ test.describe.serial("shopping", () => {
     await page.getByLabel("New password", { exact: true }).fill("a-long-new-password");
     await page.getByLabel("New password again").fill("a-long-new-password");
     await page.getByRole("button", { name: "Save new password" }).click();
-    await expect(page.getByText(/That code is not right|This code has expired/)).toBeVisible();
+    await expect(page.getByText(/That code is not right/)).toBeVisible();
     await expect(page.getByRole("button", { name: /Send a new code/ })).toBeVisible();
 
     // Changing the password asks for the current one first
@@ -256,8 +256,35 @@ test.describe.serial("shopping", () => {
       await form.getByRole("button", { name: "Change password" }).click();
     };
     await fill(CUSTOMER.password, "another-pass-123", "different-pass-456");
-    await expect(form.getByText("The two new passwords do not match.")).toBeVisible();
+    await expect(form.getByText("The two passwords do not match.")).toBeVisible();
     await fill("definitely-not-it-1", "another-pass-123", "another-pass-123");
     await expect(form.getByText("That is not your current password.")).toBeVisible();
+  });
+
+  test("five wrong passwords make the sign-in wait, and only for that email", async ({ page }) => {
+    // An address nobody owns, new for every run, so the wait never lands on a real account.
+    const stranger = `wrong.tries.${Date.now()}@householdstore.in`;
+    await page.goto("/login");
+    const tryPassword = async (email: string, password: string) => {
+      await visible(page.getByLabel("Email")).fill(email);
+      await visible(page.getByLabel("Password", { exact: true })).fill(password);
+      await visible(page.getByRole("button", { name: "Sign in", exact: true })).click();
+    };
+    for (const left of ["4 tries left.", "3 tries left.", "2 tries left.", "1 try left, then you will have to wait."]) {
+      await tryPassword(stranger, "not-the-password");
+      await expect(page.getByText(`Email or password is not correct. ${left}`)).toBeVisible();
+    }
+    await tryPassword(stranger, "not-the-password");
+    await expect(page.getByText("Too many wrong tries.")).toBeVisible();
+    await expect(page.getByText(/Try again in 1[45] min/).first()).toBeVisible();
+
+    // Still waiting on the next try: the sign-in server is not even asked
+    await tryPassword(stranger, "not-the-password");
+    await expect(page.getByText("Too many wrong tries.")).toBeVisible();
+
+    // The wait belongs to that email: another one starts with all five tries
+    await tryPassword(`other.${stranger}`, "not-the-password");
+    await expect(page.getByText("Email or password is not correct. 4 tries left.")).toBeVisible();
+    await expect(page.getByText("Too many wrong tries.")).toHaveCount(0);
   });
 });

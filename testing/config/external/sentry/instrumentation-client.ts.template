@@ -1,0 +1,18 @@
+// COPY TO: src/instrumentation-client.ts   (only after `npm install @sentry/nextjs`)
+// Browser-side error reporting. Does nothing unless NEXT_PUBLIC_SENTRY_DSN is set.
+import * as Sentry from "@sentry/nextjs";
+
+const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
+
+if (dsn) {
+  Sentry.init({
+    dsn,
+    environment: process.env.NEXT_PUBLIC_VERCEL_ENV ?? "development",
+    sendDefaultPii: false, // no IP addresses, cookies or request bodies
+    tracesSampleRate: 0.1, // 10% of page loads are timed; raise or lower as needed
+    replaysSessionSampleRate: 0, // session replay records the screen: leave off for a shop
+    replaysOnErrorSampleRate: 0,
+  });
+}
+
+export const onRouterTransitionStart = dsn ? Sentry.captureRouterTransitionStart : undefined;

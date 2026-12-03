@@ -1,0 +1,13 @@
+{
+  "minLines": 8,
+  "minTokens": 70,
+  "reporters": [
+    "console"
+  ],
+  "ignore": [
+    "**/*.test.ts",
+    "**/components/ui/**",
+    "**/database.types.ts"
+  ],
+  "gitignore": true
+}

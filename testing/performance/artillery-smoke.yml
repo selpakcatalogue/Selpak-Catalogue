@@ -1,0 +1,26 @@
+# Artillery load smoke test. Deliberately SMALL: the local site reads from the real Supabase
+# project (free plan). Never point this at the live site.
+#
+# Start the site first:  npx next build && npx next start -p 3200
+# Run:                   npm run load:artillery
+config:
+  target: "http://localhost:3200"
+  phases:
+    - name: a few shoppers
+      duration: 15
+      arrivalRate: 1
+  ensure:
+    maxErrorRate: 1
+    p95: 2500
+scenarios:
+  - name: browse
+    flow:
+      - get:
+          url: "/"
+          expect:
+            - statusCode: 200
+      - think: 1
+      - get:
+          url: "/categories"
+      - get:
+          url: "/api/search?q=toilet"

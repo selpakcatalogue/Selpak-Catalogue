@@ -53,3 +53,22 @@ next-env.d.ts
 .vercel
 .env*
 !.env.example
+
+# reports and scratch files written by the local testing tools (see docs/TESTING.md)
+/testing/reports/*
+!/testing/reports/.gitkeep
+/cypress/screenshots/
+/cypress/videos/
+/cypress/downloads/
+/.playwright-cli/
+/.scannerwork/
+/testing/logs/*
+!/testing/logs/.gitkeep
+/.lighthouseci/
+
+# Audit notes that list open weaknesses: kept on this computer only (the repo is public)
+/minimax.md
+/testing/HANDOFF.md
+/testing/bug-register.json
+/testing/config/build-handover.mjs
+/dev-server.log
