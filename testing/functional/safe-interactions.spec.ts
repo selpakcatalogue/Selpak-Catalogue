@@ -58,7 +58,7 @@ test("a product page shows name, price and buying buttons", async ({ page }) => 
   await expect(page).toHaveURL(/\/product\//);
   await expect(page.getByRole("heading", { level: 1 }).filter(shown)).toBeVisible();
   await expect(page.locator("main").filter(shown)).toContainText(/₹\s?\d/);
-  await expect(page.getByRole("button", { name: /^add .*to cart$/i }).filter(shown).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^add (?:to cart.*|.*to cart)$/i }).filter(shown).first()).toBeVisible();
 });
 
 test("pages for signed-in customers send a visitor to sign in", async ({ page }) => {

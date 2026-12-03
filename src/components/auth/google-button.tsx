@@ -1,12 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { safeNext } from "@/lib/auth-messages";
 import { createClient } from "@/lib/supabase/client";
-
-/** Only allow moving to a page on this site after signing in. */
-function safeNext(value: string | null): string {
-  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/account";
-}
 
 /** "Continue with Google": sends the visitor to Google and back to /auth/callback, which finishes the sign-in. */
 export function GoogleButton() {

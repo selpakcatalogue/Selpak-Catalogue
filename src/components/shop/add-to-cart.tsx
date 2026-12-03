@@ -87,12 +87,12 @@ export function AddToCart({
     <button
       type="button"
       disabled={busy}
-      aria-label={`Add ${name} to cart`}
+      aria-label={size === "lg" ? `Add to cart — ${name}` : `Add ${name} to cart`}
       onClick={async () => {
         setBusy(true);
-        await add(productId, 1);
+        const saved = await add(productId, 1);
         setBusy(false);
-        toast.success(`Added to cart: ${name}`);
+        if (saved) toast.success(`Added to cart: ${name}`);
       }}
       className={cn(
         "inline-flex items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground transition-colors hover:bg-blue-700 active:translate-y-px disabled:opacity-60",

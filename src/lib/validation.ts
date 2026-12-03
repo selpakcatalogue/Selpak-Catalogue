@@ -20,7 +20,7 @@ const phone = z
   .string()
   .trim()
   .transform((value) => value.replace(/[\s-]/g, "").replace(/^(\+91|91|0)(?=\d{10}$)/, ""))
-  .pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter a 10-digit mobile number."));
+  .pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter a 10-digit mobile number starting with 6, 7, 8 or 9."));
 
 export const profileSchema = z.object({
   full_name: z.string().trim().min(2, "Enter your full name.").max(80, "Name is too long."),
@@ -108,7 +108,7 @@ const optionalAmount = z.preprocess(
 const optionalDate = z
   .string()
   .trim()
-  .regex(/^(\d{4}-\d{2}-\d{2})?$/, "Pick a date.")
+  .refine((value) => value === "" || /^\d{4}-\d{2}-\d{2}$/.test(value), "Pick a date.")
   .optional()
   .default("");
 
@@ -185,7 +185,10 @@ export const settingsSchema = z.object({
     .string()
     .trim()
     .max(200, "Keep the link under 200 characters.")
-    .regex(/^(\/[A-Za-z0-9/_?=&.-]*)?$/, "Use a page of this store, starting with /, for example /shop.")
+    .refine(
+      (value) => value === "" || (value.startsWith("/") && !value.startsWith("//") && /^\/[A-Za-z0-9/_?=&.-]*$/.test(value)),
+      "Use a page of this store, starting with /, for example /shop.",
+    )
     .default(""),
   shipping_fee: z.coerce.number({ error: "Enter the delivery charge as a number." }).min(0, "Delivery charge cannot be less than 0.").max(9999, "That amount is too large."),
   free_shipping_min: z.coerce.number({ error: "Enter the amount as a number." }).min(0, "This cannot be less than 0.").max(999999, "That amount is too large."),

@@ -16,7 +16,7 @@ export function CheckoutSteps({ current }: { current: number }) {
             >
               {done ? <Check className="size-4" aria-hidden /> : index + 1}
             </span>
-            <span className={`hidden sm:inline ${on ? "text-ink" : "text-muted-foreground"}`}>{step}</span>
+            <span className={`text-[11px] sm:text-sm ${on ? "text-ink" : "text-muted-foreground"}`}>{step}</span>
             {index < STEPS.length - 1 && <span className={`h-0.5 flex-1 rounded ${done ? "bg-success" : "bg-border"}`} aria-hidden />}
           </li>
         );

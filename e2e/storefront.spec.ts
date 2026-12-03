@@ -8,7 +8,7 @@ test.describe("storefront", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Shop by category" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Categories" }).getByRole("link")).not.toHaveCount(0);
-    await expect(page.getByRole("button", { name: /^Add .* to cart$/ }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Add (?:to cart.*|.* to cart)$/ }).first()).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -106,7 +106,7 @@ test.describe("storefront", () => {
     await page.goto("/product/tp-12");
     await expect(page.getByRole("heading", { level: 1, name: "Toilet Roll 3 Ply" })).toBeVisible();
     await expect(visible(page.locator("main .price-tag")).first()).toContainText("₹");
-    await expect(page.getByRole("button", { name: /^Add .* to cart$/ }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Add (?:to cart.*|.* to cart)$/ }).first()).toBeVisible();
 
     const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent()) ?? "{}");
     expect(jsonLd["@type"]).toBe("Product");

@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { saveCoupon } from "@/lib/actions/admin";
+import { keepValuesSubmit } from "@/lib/use-action-keep";
 import type { FormState } from "@/lib/validation";
 import { Field, FormMessage, inputClass, SubmitButton, Toggle } from "./ui";
 
@@ -23,12 +24,12 @@ export interface CouponValues {
 const initial: FormState = { ok: false };
 
 export function CouponForm({ coupon }: { coupon: CouponValues }) {
-  const [state, action] = useActionState(saveCoupon, initial);
+  const [state, action, pending] = useActionState(saveCoupon, initial);
   const [kind, setKind] = useState(coupon.kind);
   const s = coupon.id ? `-${coupon.id}` : "-new";
 
   return (
-    <form action={action} noValidate className="grid gap-4 sm:grid-cols-2">
+    <form action={action} onSubmit={keepValuesSubmit(action)} noValidate className="grid gap-4 sm:grid-cols-2">
       {coupon.id && <input type="hidden" name="id" value={coupon.id} />}
       <Field
         name="code"
@@ -79,7 +80,7 @@ export function CouponForm({ coupon }: { coupon: CouponValues }) {
       </div>
       <div className="space-y-3 sm:col-span-2">
         <FormMessage state={state} />
-        <SubmitButton>{coupon.id ? "Save coupon" : "Add coupon"}</SubmitButton>
+        <SubmitButton pending={pending}>{coupon.id ? "Save coupon" : "Add coupon"}</SubmitButton>
       </div>
     </form>
   );

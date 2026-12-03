@@ -4,6 +4,7 @@ import { useActionState, useEffect } from "react";
 import { toast } from "sonner";
 import { useShop } from "@/components/providers/shop-provider";
 import { updateProfile } from "@/lib/actions/account";
+import { keepValuesSubmit } from "@/lib/use-action-keep";
 import type { FormState } from "@/lib/validation";
 
 const field = "h-11 w-full rounded-md border border-input bg-card px-3 text-base aria-invalid:border-destructive";
@@ -18,7 +19,7 @@ export function ProfileForm({ fullName, phone, email }: { fullName: string; phon
   }, [state]);
 
   return (
-    <form action={action} noValidate className="grid max-w-xl gap-4 sm:grid-cols-2">
+    <form action={action} onSubmit={keepValuesSubmit(action)} noValidate className="grid max-w-xl gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2">
         <p className={labelClass}>Email</p>
         <p className="text-base text-muted-foreground">{email}</p>
@@ -27,7 +28,7 @@ export function ProfileForm({ fullName, phone, email }: { fullName: string; phon
         <label htmlFor="profile-name" className={labelClass}>
           Full name
         </label>
-        <input id="profile-name" name="full_name" defaultValue={fullName} autoComplete="name" required className={field} aria-invalid={state.errors?.full_name ? true : undefined} />
+        <input id="profile-name" name="full_name" type="text" defaultValue={fullName} autoComplete="name" required className={field} aria-invalid={state.errors?.full_name ? true : undefined} />
         {state.errors?.full_name && <p className="mt-1 text-sm text-destructive">{state.errors.full_name}</p>}
       </div>
       <div>

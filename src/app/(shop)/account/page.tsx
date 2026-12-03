@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -6,6 +7,8 @@ import { AccountTiles } from "@/components/account/account-menu";
 import { formatDate, formatPrice, imageUrl } from "@/lib/format";
 import { ORDER_STATUS_LABEL, statusTone } from "@/lib/orders";
 import { createClient, getUserId } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "My account", robots: { index: false } };
 
 /** Account home: recent orders up front, then everything else as a menu. */
 async function AccountHome({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

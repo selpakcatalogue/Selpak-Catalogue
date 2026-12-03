@@ -137,8 +137,9 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
 
   let productId = id;
   if (id) {
-    const { error } = await supabase.from("products").update(row).eq("id", id);
+    const { data: updated, error } = await supabase.from("products").update(row).eq("id", id).is("deleted_at", null).select("id");
     if (error) return saveError(error);
+    if (!updated?.length) return { ok: false, message: "This product is in the Recycle Bin. Restore it before editing." };
   } else {
     const slug = await uniqueSlug(supabase, "products", [values.name, values.size_label].filter(Boolean).join(" "));
     const { data, error } = await supabase.from("products").insert({ ...row, slug }).select("id").single();
@@ -194,12 +195,16 @@ export async function quickUpdateProduct(formData: FormData): Promise<void> {
   if (!role || !Number.isInteger(id)) return;
   const patch: { stock?: number; is_active?: boolean } = {};
   if (formData.has("stock")) {
-    const stock = Number(formData.get("stock"));
-    if (Number.isInteger(stock) && stock >= 0 && stock <= 100000) patch.stock = stock;
+    const rawStock = String(formData.get("stock") ?? "").trim();
+    if (rawStock !== "") {
+      const stock = Number(rawStock);
+      if (Number.isInteger(stock) && stock >= 0 && stock <= 100000) patch.stock = stock;
+    }
   }
   if (formData.has("is_active")) patch.is_active = formData.get("is_active") === "true";
   if (Object.keys(patch).length === 0) return;
-  await supabase.from("products").update(patch).eq("id", id);
+  const { data: updated, error } = await supabase.from("products").update(patch).eq("id", id).is("deleted_at", null).select("id");
+  if (error || !updated?.length) return;
   await logAction(supabase, "updated", "product", id, Object.entries(patch).map(([k, v]) => `${k === "is_active" ? "on sale" : k}: ${v}`).join(", "));
   updateTag(CATALOG_TAG);
   refresh();
@@ -279,6 +284,9 @@ export async function bulkProducts(_prev: FormState, formData: FormData): Promis
       if (error) problems.add(customerFacing(error, "Some could not be changed."));
       else done += 1;
     }
+    if (done === 0) {
+      return { ok: false, message: problems.size > 0 ? [...problems].join(" ") : "No products could be changed." };
+    }
     message =
       role === "admin"
         ? `${productsWord(done)} moved to the Recycle Bin.`
@@ -336,7 +344,8 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
   updateTag(CATALOG_TAG);
   refresh();
   await logAction(supabase, id ? "updated" : "created", "category", id, values.name);
-  return { ok: true, message: id ? "Category saved." : "Category added. It now shows in the store menu." };
+  const visibility = values.is_active ? "It now shows in the store menu." : "It is hidden from the store.";
+  return { ok: true, message: id ? `Category saved. ${visibility}` : `Category added. ${visibility}` };
 }
 
 // ---------- coupons (admin only) ----------
@@ -374,7 +383,8 @@ export async function saveCoupon(_prev: FormState, formData: FormData): Promise<
   }
   refresh();
   await logAction(supabase, id ? "updated" : "created", "coupon", id, v.code);
-  return { ok: true, message: id ? "Coupon saved." : `Coupon ${v.code} added. Customers can use it at checkout.` };
+  const couponStatus = v.is_active ? "Customers can use it at checkout." : "It is switched off for now.";
+  return { ok: true, message: id ? `Coupon saved. ${couponStatus}` : `Coupon ${v.code} added. ${couponStatus}` };
 }
 
 // ---------- deletion requests, approval and the recycle bin ----------
@@ -415,7 +425,8 @@ export async function decideDeletion(formData: FormData): Promise<void> {
   const { supabase, role } = await getStaff();
   const id = Number(formData.get("request_id"));
   if (role !== "admin" || !Number.isInteger(id)) return;
-  await supabase.rpc("decide_deletion", { p_request_id: id, p_approve: formData.get("decision") === "approve", p_note: String(formData.get("note") ?? "") });
+  const { error } = await supabase.rpc("decide_deletion", { p_request_id: id, p_approve: formData.get("decision") === "approve", p_note: String(formData.get("note") ?? "") });
+  if (error) return;
   updateTag(CATALOG_TAG);
   refresh();
 }
@@ -426,7 +437,8 @@ export async function restoreFromBin(formData: FormData): Promise<void> {
   const entity = entityOf(formData.get("entity"));
   const id = Number(formData.get("id"));
   if (role !== "admin" || !entity || !Number.isInteger(id)) return;
-  await supabase.rpc("restore_from_bin", { p_entity: entity, p_id: id });
+  const { error } = await supabase.rpc("restore_from_bin", { p_entity: entity, p_id: id });
+  if (error) return;
   updateTag(CATALOG_TAG);
   refresh();
 }
@@ -492,10 +504,19 @@ export async function saveCollection(_prev: FormState, formData: FormData): Prom
     collectionId = data.id;
   }
 
-  await supabase.from("collection_products").delete().eq("collection_id", collectionId!);
+  const { data: previousRows } = id
+    ? await supabase.from("collection_products").select("collection_id, product_id, sort_order").eq("collection_id", collectionId!)
+    : { data: [] };
+
+  const { error: deleteError } = await supabase.from("collection_products").delete().eq("collection_id", collectionId!);
+  if (deleteError) return { ok: false, message: "Could not update the products on this shelf. Try again." };
   if (productIds.length > 0) {
     const { error } = await supabase.from("collection_products").insert(productIds.map((productId, index) => ({ collection_id: collectionId!, product_id: productId, sort_order: index + 1 })));
-    if (error) return { ok: false, message: "The shelf was saved but its products were not. Try again." };
+    if (error) {
+      // Restore the previous shelf items so a failed insert never leaves the shelf empty.
+      if (previousRows?.length) await supabase.from("collection_products").insert(previousRows);
+      return { ok: false, message: "The shelf was saved but its products were not. Try again." };
+    }
   }
   updateTag(CATALOG_TAG);
   refresh();
@@ -507,7 +528,8 @@ export async function deleteCollection(formData: FormData): Promise<void> {
   const { supabase, role } = await getStaff();
   const id = Number(formData.get("id"));
   if (!role || !Number.isInteger(id)) return;
-  await supabase.from("collections").delete().eq("id", id);
+  const { error } = await supabase.from("collections").delete().eq("id", id);
+  if (error) return;
   await logAction(supabase, "deleted", "home shelf", id, "home page shelf");
   updateTag(CATALOG_TAG);
   refresh();
@@ -585,7 +607,8 @@ export async function restoreOrder(formData: FormData): Promise<void> {
   const { supabase, role } = await getStaff();
   const id = Number(formData.get("order_id"));
   if (role !== "admin" || !Number.isInteger(id)) return;
-  await supabase.rpc("restore_order", { p_order_id: id });
+  const { error } = await supabase.rpc("restore_order", { p_order_id: id });
+  if (error) return;
   await logAction(supabase, "restored", "order", id, "from Deleted orders");
   refresh();
 }

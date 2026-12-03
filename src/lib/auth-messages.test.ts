@@ -11,6 +11,7 @@ import {
   PASSWORD_MIN_LENGTH,
   PASSWORD_RULE_HINT,
   resetCodeError,
+  safeNext,
 } from "./auth-messages";
 
 describe("emailProblem", () => {
@@ -143,5 +144,18 @@ describe("what counts as a wrong try", () => {
     expect(isWrongCode("Token has expired or is invalid")).toBe(true);
     expect(isWrongCode("Email rate limit exceeded")).toBe(false);
     expect(isWrongCode("Failed to fetch")).toBe(false);
+  });
+});
+
+describe("safeNext", () => {
+  it("keeps safe internal paths and query strings", () => {
+    expect(safeNext("/account")).toBe("/account");
+    expect(safeNext("/checkout?buy=3&qty=2")).toBe("/checkout?buy=3&qty=2");
+  });
+
+  it("rejects open redirects including encoded tabs, protocol-relative URLs, and external origins", () => {
+    for (const bad of [null, "", "//example.com", "/\\example.com", "/%09/example.com", "/%0a/example.com", "https://example.com/account", "javascript:alert(1)"]) {
+      expect(safeNext(bad), String(bad)).toBe("/account");
+    }
   });
 });

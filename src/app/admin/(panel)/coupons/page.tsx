@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { CouponForm, type CouponValues } from "@/components/admin/coupon-form";
 import { requireStaffPage } from "@/lib/admin";
-import { formatDate, formatPrice } from "@/lib/format";
+import { formatDate, formatNumber, formatPrice } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Coupons" };
 
@@ -85,8 +85,8 @@ export default async function AdminCoupons() {
                           {Number(c.min_order) > 0 ? ` on orders of ${formatPrice(Number(c.min_order))} or more` : ""}
                         </span>
                         <span className="text-muted-foreground">
-                          {status} · used {count}
-                          {c.usage_limit ? ` of ${c.usage_limit}` : ""} {count === 1 ? "time" : "times"}
+                          {status} · used {formatNumber(count)}
+                          {c.usage_limit ? ` of ${formatNumber(c.usage_limit)}` : ""} {(c.usage_limit ?? count) === 1 ? "time" : "times"}
                         </span>
                       </span>
                       <span className="text-sm font-semibold text-primary">Edit</span>

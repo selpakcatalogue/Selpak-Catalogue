@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { ADMIN_HOST, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/env";
+import { ADMIN_HOST, SITE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/env";
+
+const SECURE_COOKIES = SITE_URL.startsWith("https://") || process.env.VERCEL === "1";
 
 /** Pages that need a signed-in user. Roles are checked again on the server and in the database. */
 const PROTECTED = ["/account", "/checkout", "/admin", "/order"];
@@ -54,7 +56,13 @@ export async function updateSession(request: NextRequest) {
       setAll(cookiesToSet, headers) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        cookiesToSet.forEach(({ name, value, options }) =>
+          response.cookies.set(name, value, {
+            ...options,
+            sameSite: options?.sameSite ?? "lax",
+            secure: options?.secure ?? SECURE_COOKIES,
+          }),
+        );
         Object.entries(headers ?? {}).forEach(([key, value]) => response.headers.set(key, value));
       },
     },

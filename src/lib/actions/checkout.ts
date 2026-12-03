@@ -34,6 +34,19 @@ export async function placeOrder(_prev: FormState, formData: FormData): Promise<
   const clientToken = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token) ? token : undefined;
 
   const supabase = await createClient();
+  // If this checkout page was already submitted (stale cache / double tap), do not touch the new cart.
+  if (clientToken) {
+    const { data: existing } = await supabase
+      .from("orders")
+      .select("id, payment_method")
+      .eq("user_id", userId)
+      .eq("client_token", clientToken)
+      .maybeSingle();
+    if (existing) {
+      redirect(existing.payment_method === "online" ? `/checkout/pay/${existing.id}` : `/account/orders/${existing.id}?placed=1`);
+    }
+  }
+
   // The database works out prices, coupon, delivery charge and stock. Nothing from the browser is trusted.
   // The same client token always returns the same order, so a double press cannot place two.
   const { data: orderId, error } = await supabase.rpc("create_order", {
@@ -61,7 +74,10 @@ export async function payOrderTest(formData: FormData): Promise<void> {
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("pay_order_test", { p_order_id: orderId, p_success: success });
-  if (error) redirect(`/checkout/pay/${orderId}?error=1`);
+  if (error) {
+    const reason = customerMessage(error, "Could not record the payment. Try again.");
+    redirect(`/checkout/pay/${orderId}?error=1&reason=${encodeURIComponent(reason)}`);
+  }
   redirect(success ? `/account/orders/${orderId}?placed=1` : `/checkout/pay/${orderId}?failed=1`);
 }
 

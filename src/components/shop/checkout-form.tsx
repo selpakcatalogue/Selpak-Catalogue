@@ -4,8 +4,9 @@ import { useActionState } from "react";
 import { AddressForm, type AddressValues } from "@/components/account/address-form";
 import { placeOrder } from "@/lib/actions/checkout";
 import { deliveryDays } from "@/lib/delivery";
-import { formatPrice } from "@/lib/format";
+import { formatPhone, formatPrice } from "@/lib/format";
 import type { PincodeAnswer } from "@/lib/types";
+import { keepValuesSubmit } from "@/lib/use-action-keep";
 import type { FormState } from "@/lib/validation";
 
 interface Address extends AddressValues {
@@ -43,7 +44,8 @@ export function CheckoutForm({
 }) {
   const [state, action, pending] = useActionState(placeOrder, initial);
   const defaultAddress = addresses.find((a) => a.is_default) ?? addresses[0];
-  const defaultMethod = codEnabled ? "cod" : "online";
+  const canPayOnline = onlineEnabled && testMode;
+  const defaultMethod = codEnabled ? "cod" : canPayOnline ? "online" : null;
 
   return (
     <div className="space-y-10">
@@ -59,7 +61,7 @@ export function CheckoutForm({
         ) : (
           <>
             {/* The order form holds only the address choice; later fields join it through form="order-form". */}
-            <form id="order-form" action={action}>
+            <form id="order-form" action={action} onSubmit={keepValuesSubmit(action)}>
               <input type="hidden" name="client_token" value={clientToken} />
               {couponCode && <input type="hidden" name="coupon_code" value={couponCode} />}
               {buyNow && (
@@ -78,7 +80,7 @@ export function CheckoutForm({
                         <span className="block font-semibold">{address.full_name}</span>
                         {address.line1}
                         {address.line2 ? `, ${address.line2}` : ""}, {address.city}, {address.state} {address.pincode}
-                        <span className="block text-muted-foreground">Mobile: {address.phone}</span>
+                        <span className="block text-muted-foreground">Mobile: {formatPhone(address.phone)}</span>
                         {delivery[address.pincode]?.valid &&
                           (delivery[address.pincode].serviceable ? (
                             <span className="mt-1 block font-medium text-success">
@@ -117,17 +119,20 @@ export function CheckoutForm({
                   </span>
                 </label>
               )}
-              {onlineEnabled && (
+              {canPayOnline && (
                 <label className={option}>
                   <input form="order-form" type="radio" name="payment_method" value="online" defaultChecked={defaultMethod === "online"} required className="mt-1 size-4 accent-primary" />
                   <span className="text-sm">
-                    <span className="block font-semibold">Pay online</span>
-                    {testMode ? "Test mode: no real money is taken." : "UPI, card or net banking."}
+                    <span className="block font-semibold">Pay online (test mode)</span>
+                    Test mode: no real money is taken.
                   </span>
                 </label>
               )}
             </div>
-            {!codEnabled && !onlineEnabled && (
+            {onlineEnabled && !testMode && (
+              <p className="mt-3 text-sm text-muted-foreground">Online payment is temporarily unavailable until the payment gateway is connected.</p>
+            )}
+            {!codEnabled && !canPayOnline && (
               <p role="alert" className="text-sm font-medium text-destructive">
                 The store is not taking orders right now. Try again later.
               </p>
@@ -156,7 +161,7 @@ export function CheckoutForm({
             <button
               form="order-form"
               type="submit"
-              disabled={pending || (!codEnabled && !onlineEnabled)}
+              disabled={pending || (!codEnabled && !canPayOnline)}
               className="h-12 rounded-full bg-tag px-8 text-base font-bold text-tag-foreground hover:bg-[#FFBB14] disabled:opacity-60"
             >
               {pending ? "Placing your order" : `Place order for ${formatPrice(total)}`}

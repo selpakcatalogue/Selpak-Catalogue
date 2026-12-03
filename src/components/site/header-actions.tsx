@@ -32,8 +32,8 @@ export function HeaderActions() {
       </Link>
       <Link href={signedIn ? "/account" : "/login"} className={action}>
         <User className="size-[22px]" aria-hidden />
-        <span className="hidden sm:inline">{signedIn ? "Account" : "Login"}</span>
-        <span className="sr-only sm:hidden">{signedIn ? "Account" : "Login"}</span>
+        <span className="hidden sm:inline">{signedIn ? "Account" : "Sign in"}</span>
+        <span className="sr-only sm:hidden">{signedIn ? "Account" : "Sign in"}</span>
       </Link>
       <Link href="/cart" className={action} aria-label={`Cart, ${ready ? count : 0} ${ready && count === 1 ? "item" : "items"}`}>
         <ShoppingCart className="size-[22px]" aria-hidden />

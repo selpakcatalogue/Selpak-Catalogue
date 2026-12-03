@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ConfirmSubmit } from "@/components/admin/ui";
 import { deleteMessage, setMessageRead } from "@/lib/actions/admin";
 import { requireStaffPage } from "@/lib/admin";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatPhone } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Messages" };
 
@@ -47,7 +47,7 @@ export default async function AdminMessages() {
                   </p>
                   <p className="text-sm">
                     <a href={`tel:${message.phone}`} className="font-semibold text-primary hover:underline">
-                      {message.phone}
+                      {formatPhone(message.phone)}
                     </a>
                     <span className="tabular text-muted-foreground">, {formatDateTime(message.created_at)}</span>
                   </p>

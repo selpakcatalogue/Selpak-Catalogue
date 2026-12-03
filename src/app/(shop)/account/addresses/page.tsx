@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AddressForm } from "@/components/account/address-form";
+import { ConfirmSubmit } from "@/components/admin/ui";
 import { deleteAddress, makeDefaultAddress } from "@/lib/actions/account";
+import { formatPhone } from "@/lib/format";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Saved addresses", robots: { index: false } };
@@ -34,7 +36,7 @@ async function AddressesContent() {
               <br />
               {address.city}, {address.state} {address.pincode}
               <br />
-              Mobile: {address.phone}
+              Mobile: {formatPhone(address.phone)}
             </p>
             <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">
               {!address.is_default && (
@@ -47,9 +49,7 @@ async function AddressesContent() {
               )}
               <form action={deleteAddress}>
                 <input type="hidden" name="id" value={address.id} />
-                <button type="submit" className="text-destructive hover:underline">
-                  Delete<span className="sr-only"> address of {address.full_name}</span>
-                </button>
+                <ConfirmSubmit label="Delete" question="Delete this address?" confirmLabel="Yes, delete" />
               </form>
             </div>
             <details className="mt-3">

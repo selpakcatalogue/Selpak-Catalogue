@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { saveCategory } from "@/lib/actions/admin";
+import { keepValuesSubmit } from "@/lib/use-action-keep";
 import type { FormState } from "@/lib/validation";
 import { DeletionControl } from "./deletion";
 import { PhotoPicker } from "./photo-picker";
@@ -33,7 +34,7 @@ export function CategoryForm({
   isAdmin?: boolean;
   pendingSince?: string | null;
 }) {
-  const [state, action] = useActionState(saveCategory, initial);
+  const [state, action, pending] = useActionState(saveCategory, initial);
   const suffix = category.id ? `-${category.id}` : "-new";
   const parentId = `field-parent${suffix}`;
   const parentChoices = mainCategories.filter((c) => c.id !== category.id);
@@ -56,7 +57,7 @@ export function CategoryForm({
 
   return (
     <div className="space-y-3">
-      <form action={save} noValidate className="grid gap-4 sm:grid-cols-2">
+      <form action={save} onSubmit={keepValuesSubmit(save)} noValidate className="grid gap-4 sm:grid-cols-2">
         {category.id && <input type="hidden" name="id" value={category.id} />}
         <Field name="name" label="Category name" state={state} id={`field-name${suffix}`} defaultValue={category.name} required maxLength={60} placeholder="Cleaning supplies" />
         <Field
@@ -104,7 +105,7 @@ export function CategoryForm({
         </div>
         <div className="space-y-3 sm:col-span-2">
           <FormMessage state={state} />
-          <SubmitButton disabled={preparing}>{preparing ? "Preparing photo" : category.id ? "Save category" : "Add category"}</SubmitButton>
+          <SubmitButton pending={pending} disabled={preparing}>{preparing ? "Preparing photo" : category.id ? "Save category" : "Add category"}</SubmitButton>
         </div>
       </form>
 

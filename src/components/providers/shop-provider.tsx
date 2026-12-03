@@ -15,9 +15,9 @@ interface ShopContextValue {
   email: string | null;
   lines: Lines;
   count: number;
-  add: (productId: number, quantity?: number) => Promise<void>;
-  setQuantity: (productId: number, quantity: number) => Promise<void>;
-  remove: (productId: number) => Promise<void>;
+  add: (productId: number, quantity?: number) => Promise<boolean>;
+  setQuantity: (productId: number, quantity: number) => Promise<boolean>;
+  remove: (productId: number) => Promise<boolean>;
   clearLocal: () => void;
   reloadCart: () => Promise<void>;
   whenSaved: () => Promise<void>;
@@ -86,10 +86,26 @@ export async function mergeLocalCartToAccount(supabase: ReturnType<typeof create
     .map(([id, qty]) => ({ product_id: Number(id), quantity: Math.min(MAX_QUANTITY, Math.max(merged[Number(id)] ?? 0, qty)) }))
     .filter((row) => merged[row.product_id] !== row.quantity);
   if (toSave.length > 0) {
-    const { error } = await supabase
-      .from("cart_items")
-      .upsert(toSave.map((row) => ({ ...row, user_id: uid })), { onConflict: "user_id,product_id" });
-    if (!error) for (const row of toSave) merged[row.product_id] = row.quantity;
+    const { data: validProducts, error: lookupError } = await supabase
+      .from("products")
+      .select("id")
+      .in(
+        "id",
+        toSave.map((row) => row.product_id),
+      )
+      .eq("is_active", true)
+      .is("deleted_at", null);
+    if (lookupError) return merged;
+
+    const validIds = new Set((validProducts ?? []).map((p) => p.id));
+    const validToSave = toSave.filter((row) => validIds.has(row.product_id));
+    if (validToSave.length > 0) {
+      const { error } = await supabase
+        .from("cart_items")
+        .upsert(validToSave.map((row) => ({ ...row, user_id: uid })), { onConflict: "user_id,product_id" });
+      if (error) return merged;
+      for (const row of validToSave) merged[row.product_id] = row.quantity;
+    }
   }
   writeLocal({});
   return merged;
@@ -183,9 +199,10 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
 
       if (!uid) {
         writeLocal(next);
-        return;
+        return true;
       }
       const userId = uid;
+      let savedOk = true;
       const write = (async () => {
         const { error } =
           wanted <= 0
@@ -194,6 +211,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
                 .from("cart_items")
                 .upsert({ user_id: userId, product_id: productId, quantity: next[productId] }, { onConflict: "user_id,product_id" });
         if (error) {
+          savedOk = false;
           commitLines(previous);
           toast.error("Could not update your cart. Check your connection and try again.");
         }
@@ -201,6 +219,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       // Remember unfinished saves so checkout can wait for them (see whenSaved).
       pendingRef.current = pendingRef.current.then(() => write);
       await write;
+      return savedOk;
     },
     [supabase, getAccount, commitLines],
   );

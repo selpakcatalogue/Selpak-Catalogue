@@ -54,7 +54,12 @@ export async function deleteAddress(formData: FormData): Promise<void> {
   const id = Number(formData.get("id"));
   if (!userId || !Number.isInteger(id)) return;
   const supabase = await createClient();
-  await supabase.from("addresses").delete().eq("id", id).eq("user_id", userId);
+  const { data: deleted, error } = await supabase.from("addresses").delete().eq("id", id).eq("user_id", userId).select("is_default").maybeSingle();
+  if (error) return;
+  if (deleted?.is_default) {
+    const { data: replacement } = await supabase.from("addresses").select("id").eq("user_id", userId).order("id").limit(1).maybeSingle();
+    if (replacement) await supabase.from("addresses").update({ is_default: true }).eq("user_id", userId).eq("id", replacement.id);
+  }
   refresh();
 }
 
@@ -63,8 +68,9 @@ export async function makeDefaultAddress(formData: FormData): Promise<void> {
   const id = Number(formData.get("id"));
   if (!userId || !Number.isInteger(id)) return;
   const supabase = await createClient();
+  const { error: setError } = await supabase.from("addresses").update({ is_default: true }).eq("user_id", userId).eq("id", id);
+  if (setError) return;
   await supabase.from("addresses").update({ is_default: false }).eq("user_id", userId).neq("id", id);
-  await supabase.from("addresses").update({ is_default: true }).eq("user_id", userId).eq("id", id);
   refresh();
 }
 

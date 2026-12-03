@@ -10,9 +10,9 @@ export function AuthShell({ mode, children }: { mode: "login" | "register"; chil
       <div className="mx-auto grid max-w-4xl overflow-hidden rounded-2xl border bg-card md:grid-cols-[2fr_3fr]">
         <div className="hero-bg hidden flex-col justify-between p-8 md:flex">
           <div>
-            <h1 className="text-3xl font-bold !text-white">{mode === "login" ? "Login" : "Looks like you're new here!"}</h1>
+            <p className="text-3xl font-bold !text-white">{mode === "login" ? "Welcome back" : "Looks like you're new here!"}</p>
             <p className="mt-3 text-[#D6E6FF]">
-              {mode === "login" ? "Get access to your orders, wishlist and saved addresses." : "Sign up to order, track deliveries and save products for later."}
+              {mode === "login" ? "Sign in for access to your orders, wishlist and saved addresses." : "Create an account to order, track deliveries and save products for later."}
             </p>
           </div>
           <ul className="space-y-3 text-sm text-[#D6E6FF]">
@@ -28,15 +28,15 @@ export function AuthShell({ mode, children }: { mode: "login" | "register"; chil
           </ul>
         </div>
         <div className="p-6 sm:p-8">
-          <nav aria-label="Login or sign up" className="mb-6 flex rounded-full bg-secondary p-1">
+          <nav aria-label="Sign in or create account" className="mb-6 flex rounded-full bg-secondary p-1">
             <Link href="/login" aria-current={mode === "login" ? "page" : undefined} className={cn(tab, mode === "login" ? "bg-card text-ink shadow-sm" : "text-muted-foreground")}>
-              Login
+              Sign in
             </Link>
             <Link href="/register" aria-current={mode === "register" ? "page" : undefined} className={cn(tab, mode === "register" ? "bg-card text-ink shadow-sm" : "text-muted-foreground")}>
-              Sign up
+              Create account
             </Link>
           </nav>
-          <h2 className="mb-5 text-2xl font-bold md:hidden">{mode === "login" ? "Sign in" : "Create your account"}</h2>
+          <h1 className="mb-5 text-2xl font-bold">{mode === "login" ? "Sign in" : "Create your account"}</h1>
           {children}
         </div>
       </div>

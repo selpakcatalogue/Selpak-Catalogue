@@ -28,18 +28,22 @@ export interface AuthMessage {
   field: AuthField;
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 /** True when the text looks like an email address the store can send to. */
 export function isEmailAddress(value: string): boolean {
-  return EMAIL_PATTERN.test(value.trim());
+  const email = value.trim();
+  if (!email || /\s/.test(email)) return false;
+  const at = email.indexOf("@");
+  if (at <= 0 || at !== email.lastIndexOf("@")) return false;
+  const domain = email.slice(at + 1);
+  const dot = domain.indexOf(".");
+  return dot > 0 && dot < domain.length - 1 && !domain.endsWith(".");
 }
 
 /** Why the email cannot be used, or null when it is fine. */
 export function emailProblem(value: string): string | null {
   const email = value.trim();
   if (!email) return "Enter your email address.";
-  if (!EMAIL_PATTERN.test(email)) return "Enter a valid email address.";
+  if (!isEmailAddress(email)) return "Enter a valid email address.";
   return null;
 }
 
@@ -176,4 +180,38 @@ export function resetCodeError(raw: string): string {
   const m = raw.toLowerCase();
   if (m.includes("rate limit") || m.includes("too many")) return "Too many tries. Wait a minute and try again.";
   return "That code is not right, or it is too old. Check the email and type it again, or send a new code below.";
+}
+
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
+/**
+ * Only allows moving to a path on this site after sign-in.
+ * Rejects protocol-relative URLs (//example.com), backslashes, and control characters
+ * such as /%09/example.com that browsers strip into //example.com.
+ */
+export function safeNext(value: string | null | undefined, fallback = "/account"): string {
+  if (!value) return fallback;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\") || CONTROL_CHARS.test(trimmed)) {
+    return fallback;
+  }
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(trimmed);
+  } catch {
+    return fallback;
+  }
+  if (!decoded.startsWith("/") || decoded.startsWith("//") || decoded.includes("\\") || CONTROL_CHARS.test(decoded)) {
+    return fallback;
+  }
+  try {
+    const base = "https://store.local";
+    const parsed = new URL(trimmed, base);
+    const parsedDecoded = new URL(decoded, base);
+    if (parsed.origin !== base || parsedDecoded.origin !== base) return fallback;
+    if (!parsed.pathname.startsWith("/") || parsed.pathname.startsWith("//")) return fallback;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return fallback;
+  }
 }

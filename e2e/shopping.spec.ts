@@ -184,8 +184,10 @@ test.describe.serial("shopping", () => {
   test("checkout and account are closed to signed-out visitors", async ({ page }) => {
     await page.goto("/checkout");
     await page.waitForURL(/\/login\?next=%2Fcheckout/);
+    await expect(page).toHaveURL(/\/login\?next=%2Fcheckout/);
     await page.goto("/account/orders");
     await page.waitForURL(/\/login\?next=/);
+    await expect(page).toHaveURL(/\/login\?next=/);
   });
 
   test("wishlist asks signed-out visitors to sign in and saves for signed-in customers", async ({ page }) => {

@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { bulkProducts } from "@/lib/actions/admin";
+import { keepValuesSubmit } from "@/lib/use-action-keep";
 import type { FormState } from "@/lib/validation";
 import { inputClass } from "./ui";
 
@@ -74,7 +75,7 @@ export function BulkProducts({ categories, isAdmin }: { categories: { id: number
   const products = `${selected} ${selected === 1 ? "product" : "products"}`;
 
   return (
-    <form id={BULK_FORM_ID} action={action} className="panel space-y-3 p-4" aria-labelledby="bulk-heading">
+    <form id={BULK_FORM_ID} action={action} onSubmit={keepValuesSubmit(action)} className="panel space-y-3 p-4" aria-labelledby="bulk-heading">
       <h2 id="bulk-heading" className="sr-only">
         Change many products at once
       </h2>

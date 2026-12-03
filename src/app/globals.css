@@ -87,7 +87,7 @@
   --secondary: var(--blue-50);
   --secondary-foreground: var(--ink);
   --muted: var(--blue-50);
-  --muted-foreground: #64748f;
+  --muted-foreground: #52627c;
   --accent: var(--blue-50);
   --accent-foreground: var(--blue-700);
   --destructive: #c8291c;
@@ -98,7 +98,7 @@
   --tag: #ffc83d; /* yellow */
   --tag-foreground: #5a3d00;
   --rail: var(--blue-700);
-  --success: #0b8a5f;
+  --success: #08744f;
   --success-soft: #e3f6ee;
   --warning: #a15c00;
   --warning-soft: #fff3d6;

@@ -92,15 +92,31 @@ export async function getCategories(): Promise<Category[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(CATALOG_TAG);
-  const { data, error } = await createPublicClient()
-    .from("categories")
-    .select("id, name, slug, description, image_path, parent_id")
-    .eq("is_active", true)
-    .order("sort_order")
-    .order("name");
+  const publicClient = createPublicClient();
+  const [{ data, error }, { data: activeProducts }] = await Promise.all([
+    publicClient
+      .from("categories")
+      .select("id, name, slug, description, image_path, parent_id")
+      .eq("is_active", true)
+      .is("deleted_at", null)
+      .order("sort_order")
+      .order("name"),
+    publicClient
+      .from("products")
+      .select("category_id")
+      .eq("is_active", true)
+      .is("deleted_at", null),
+  ]);
   if (error) throw new Error(`Could not load categories: ${error.message}`);
-  const shown = new Set(data.filter((c) => c.parent_id === null).map((c) => c.id));
-  return data.filter((c) => c.parent_id === null || shown.has(c.parent_id));
+  const withProducts = new Set((activeProducts ?? []).map((p) => p.category_id));
+  const activeMains = new Set(data.filter((c) => c.parent_id === null).map((c) => c.id));
+  const nonEmptySubs = data.filter((c) => c.parent_id !== null && activeMains.has(c.parent_id) && withProducts.has(c.id));
+  const mainsWithSubs = new Set(nonEmptySubs.map((c) => c.parent_id!));
+  return data.filter((c) =>
+    c.parent_id === null
+      ? withProducts.has(c.id) || mainsWithSubs.has(c.id)
+      : activeMains.has(c.parent_id) && withProducts.has(c.id),
+  );
 }
 
 export async function getBrands(): Promise<Brand[]> {
@@ -113,6 +129,7 @@ export async function getBrands(): Promise<Brand[]> {
     .select("id, name, slug, products!inner(id)")
     .eq("is_active", true)
     .eq("products.is_active", true)
+    .is("products.deleted_at", null)
     .order("name");
   if (error) throw new Error(`Could not load brands: ${error.message}`);
   return data.map(({ id, name, slug }) => ({ id, name, slug }));
@@ -133,6 +150,7 @@ export async function getProducts(filter: ProductFilter = {}): Promise<ProductPa
     .from("products")
     .select(SUMMARY_COLUMNS, { count: "exact" })
     .eq("is_active", true)
+    .is("deleted_at", null)
     .is("variant_of", null); // one card per product; other sizes are chosen on the product page
 
   if (filter.categoryId) query = query.in("category_id", withSubcategories(await getCategories(), filter.categoryId));
@@ -186,6 +204,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
     )
     .eq("slug", slug)
     .eq("is_active", true)
+    .is("deleted_at", null)
     .maybeSingle();
   if (error) throw new Error(`Could not load the product: ${error.message}`);
   if (!data) return null;
@@ -242,6 +261,7 @@ async function getProductSizes(mainId: number): Promise<ProductSize[]> {
     .from("products")
     .select("id, slug, size_label, price, mrp, stock")
     .eq("is_active", true)
+    .is("deleted_at", null)
     .or(`id.eq.${mainId},variant_of.eq.${mainId}`)
     .order("price")
     .order("id");
@@ -281,6 +301,7 @@ export async function getRelatedProducts(categorySlug: string, excludeIds: numbe
     .from("products")
     .select(SUMMARY_COLUMNS)
     .eq("is_active", true)
+    .is("deleted_at", null)
     .eq("category_id", category.id)
     .is("variant_of", null)
     .not("id", "in", `(${excludeIds.join(",")})`)
@@ -297,7 +318,7 @@ export async function getHomeCollections(): Promise<HomeCollection[]> {
   cacheTag(CATALOG_TAG);
   const { data, error } = await createPublicClient()
     .from("collections")
-    .select(`title, slug, collection_products(sort_order, products(${SUMMARY_COLUMNS}, is_active))`)
+    .select(`title, slug, collection_products(sort_order, products(${SUMMARY_COLUMNS}, is_active, deleted_at))`)
     .eq("is_active", true)
     .eq("show_on_home", true)
     .order("sort_order");
@@ -306,7 +327,7 @@ export async function getHomeCollections(): Promise<HomeCollection[]> {
   type Row = {
     title: string;
     slug: string;
-    collection_products: { sort_order: number; products: (SummaryRow & { is_active: boolean }) | null }[];
+    collection_products: { sort_order: number; products: (SummaryRow & { is_active: boolean; deleted_at: string | null }) | null }[];
   };
   return (data as unknown as Row[])
     .map((c) => ({
@@ -314,7 +335,7 @@ export async function getHomeCollections(): Promise<HomeCollection[]> {
       slug: c.slug,
       products: [...c.collection_products]
         .sort((a, b) => a.sort_order - b.sort_order)
-        .flatMap((cp) => (cp.products && cp.products.is_active ? [toSummary(cp.products)] : [])),
+        .flatMap((cp) => (cp.products && cp.products.is_active && cp.products.deleted_at === null ? [toSummary(cp.products)] : [])),
     }))
     .filter((c) => c.products.length > 0);
 }
@@ -328,6 +349,7 @@ export async function getAllProductSlugs(): Promise<{ slug: string; updated_at: 
     .from("products")
     .select("slug, updated_at")
     .eq("is_active", true)
+    .is("deleted_at", null)
     .order("id");
   if (error) throw new Error(`Could not load product list: ${error.message}`);
   return data;
@@ -341,16 +363,17 @@ export interface SearchSuggestions {
 /** A few matching categories and products for the search box, while the shopper types. */
 export async function getSearchSuggestions(q: string): Promise<SearchSuggestions> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("hours");
   cacheTag(CATALOG_TAG);
   const term = q.trim().slice(0, 60);
-  if (term.length < 2) return { categories: [], products: [] };
+  if (term.length < 3) return { categories: [], products: [] };
   const [categories, { data, error }] = await Promise.all([
     getCategories(),
     createPublicClient()
       .from("products")
       .select("name, slug, size_label, price, brands(name), product_images(path, sort_order)")
       .eq("is_active", true)
+      .is("deleted_at", null)
       .is("variant_of", null)
       .ilike("name", likePattern(term))
       .order("is_featured", { ascending: false })

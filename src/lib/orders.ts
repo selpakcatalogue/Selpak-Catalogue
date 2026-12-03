@@ -16,7 +16,7 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   unpaid: "Not paid yet",
   paid: "Paid",
   failed: "Payment failed",
-  refunded: "Refunded",
+  refunded: "Refund due (contact support)",
 };
 
 export function statusTone(status: OrderStatus): string {

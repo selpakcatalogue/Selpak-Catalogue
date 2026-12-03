@@ -10,21 +10,22 @@ const sectionHead = "mb-5 flex items-end justify-between gap-4";
 const sectionTitle = "text-[clamp(21px,2.4vw,28px)] font-bold";
 
 export default async function HomePage() {
-  const [settings, categories, collections, fallback] = await Promise.all([
+  const [settings, categories, collections] = await Promise.all([
     getSettings(),
     getCategories(),
     getHomeCollections(),
-    getProducts({ sort: "newest" }),
   ]);
 
-  // The hero and the yellow band show products from the first home page shelf.
-  const featured = collections[0]?.products ?? fallback.items;
+  // The hero and the yellow band show products from the first home page shelf (or newest if none).
+  const featured = collections[0]?.products ?? (await getProducts({ sort: "newest" })).items;
   const heroProducts = featured.slice(0, 3);
   const bandProducts = featured.slice(3, 6);
   const [firstShelf, ...otherShelves] = collections;
 
   const trust = [
-    ...(settings.online_payment_enabled ? [{ icon: ShieldCheck, title: "Secure payments", text: "UPI, cards and net banking" }] : []),
+    ...(settings.online_payment_enabled
+      ? [{ icon: ShieldCheck, title: settings.payment_test_mode ? "Online test mode" : "Secure payments", text: settings.payment_test_mode ? "Test payment screen (no real charges)" : "UPI, cards and net banking" }]
+      : []),
     ...(settings.cod_enabled ? [{ icon: Banknote, title: "Cash on delivery", text: "Pay when your order arrives" }] : []),
     { icon: Truck, title: "Home delivery", text: "Delivered to your door" },
     { icon: PackageCheck, title: "Easy cancellation", text: "Cancel before the order is packed" },
@@ -65,7 +66,8 @@ export default async function HomePage() {
                   height={520}
                   sizes="(max-width: 768px) 60vw, 360px"
                   preload={index === 0}
-                  loading="eager"
+                  fetchPriority={index === 0 ? "high" : "auto"}
+                  loading={index === 0 ? "eager" : "lazy"}
                 />
               ))}
             </div>
@@ -120,9 +122,9 @@ export default async function HomePage() {
           <div className="band-yellow grid items-center gap-6 p-6 sm:p-8 md:grid-cols-[1.2fr_1fr]">
             <div>
               <p className="eyebrow !text-tag-foreground">Delivery offer</p>
-              <h2 className={`${sectionTitle} mt-1 !text-[#3A2700]`}>Free delivery over {formatPrice(settings.free_shipping_min)}</h2>
+              <h2 className={`${sectionTitle} mt-1 !text-[#3A2700]`}>Free delivery on {formatPrice(settings.free_shipping_min)} or more</h2>
               <p className="mb-5 mt-2.5 max-w-[52ch]">
-                Fill your basket once and save on delivery.
+                Fill your cart once and save on delivery.
                 {settings.shipping_fee > 0 ? ` Smaller orders are delivered for ${formatPrice(settings.shipping_fee)}.` : ""}
               </p>
               <Link href="/shop" className="inline-flex h-11 items-center rounded-full bg-navy px-5 text-[15px] font-semibold text-white hover:bg-ink hover:no-underline">

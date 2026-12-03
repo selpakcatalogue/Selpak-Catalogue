@@ -6,7 +6,7 @@ import { OrderStatusForm, TrackingForm } from "@/components/admin/order-actions"
 import { ConfirmSubmit } from "@/components/admin/ui";
 import { trashOrder } from "@/lib/actions/admin";
 import { requireStaffPage } from "@/lib/admin";
-import { formatDateTime, formatPrice, imageUrl } from "@/lib/format";
+import { formatDateTime, formatPhone, formatPrice, imageUrl } from "@/lib/format";
 import { OrderBill } from "@/components/shop/order-bill";
 import { ORDER_STATUS_LABEL, paymentLabel, statusTone } from "@/lib/orders";
 
@@ -91,7 +91,7 @@ export default async function AdminOrder({ params, searchParams }: PageProps<"/a
                 <br />
                 {order.ship_city}, {order.ship_state} {order.ship_pincode}
                 <br />
-                Mobile: <a href={`tel:${order.ship_phone}`} className="font-semibold text-primary hover:underline">{order.ship_phone}</a>
+                Mobile: <a href={`tel:${order.ship_phone}`} className="font-semibold text-primary hover:underline">{formatPhone(order.ship_phone)}</a>
               </p>
               {order.note && (
                 <p className="mt-3 rounded-md bg-warning-soft p-3 text-sm text-warning">
@@ -108,7 +108,7 @@ export default async function AdminOrder({ params, searchParams }: PageProps<"/a
                 {customer?.phone ? (
                   <>
                     <br />
-                    {customer.phone}
+                    {formatPhone(customer.phone)}
                   </>
                 ) : null}
               </p>

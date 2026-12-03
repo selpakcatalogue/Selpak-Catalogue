@@ -1,8 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
-import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/env";
+import { SITE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/env";
 import type { Database } from "./database.types";
+
+const SECURE_COOKIES = SITE_URL.startsWith("https://") || process.env.VERCEL === "1";
 
 /**
  * Supabase client for Server Components, Server Actions and Route Handlers.
@@ -20,7 +22,13 @@ export async function createClient() {
       },
       setAll(cookiesToSet) {
         try {
-          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
+          cookiesToSet.forEach(({ name, value, options }) =>
+            cookieStore.set(name, value, {
+              ...options,
+              sameSite: options?.sameSite ?? "lax",
+              secure: options?.secure ?? SECURE_COOKIES,
+            }),
+          );
         } catch {
           // Server Components cannot write cookies. The proxy refreshes the session instead.
         }

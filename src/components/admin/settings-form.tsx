@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { saveSettings } from "@/lib/actions/admin";
+import { keepValuesSubmit } from "@/lib/use-action-keep";
 import type { StoreSettings } from "@/lib/types";
 import type { FormState } from "@/lib/validation";
 import { Field, FormMessage, SubmitButton, Toggle } from "./ui";
@@ -12,9 +13,9 @@ const initial: FormState = { ok: false };
 type GeneralSettings = Omit<StoreSettings, "delivery_mode" | "delivery_days_min" | "delivery_days_max">;
 
 export function SettingsForm({ settings }: { settings: GeneralSettings }) {
-  const [state, action] = useActionState(saveSettings, initial);
+  const [state, action, pending] = useActionState(saveSettings, initial);
   return (
-    <form action={action} noValidate className="space-y-6">
+    <form action={action} onSubmit={keepValuesSubmit(action)} noValidate className="space-y-6">
       <section className="grid gap-4 panel p-5 sm:grid-cols-2" aria-labelledby="settings-store">
         <h2 id="settings-store" className="text-lg font-bold sm:col-span-2">
           Store
@@ -74,7 +75,7 @@ export function SettingsForm({ settings }: { settings: GeneralSettings }) {
       </section>
 
       <FormMessage state={state} />
-      <SubmitButton>Save settings</SubmitButton>
+      <SubmitButton pending={pending}>Save settings</SubmitButton>
     </form>
   );
 }

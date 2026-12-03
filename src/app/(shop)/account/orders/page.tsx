@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { formatDate, formatPrice } from "@/lib/format";
 import { ORDER_STATUS_LABEL, statusTone } from "@/lib/orders";
 import { createClient, getUserId } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "My orders", robots: { index: false } };
 
 async function OrdersContent() {
   const userId = await getUserId();

@@ -70,14 +70,17 @@ export function SubmitButton({
   pendingText = "Saving",
   className,
   disabled = false,
+  pending: controlledPending,
 }: {
   children: React.ReactNode;
   pendingText?: string;
   className?: string;
   /** Hold the form back for a moment, for example while photos are being prepared. */
   disabled?: boolean;
+  pending?: boolean;
 }) {
-  const { pending } = useFormStatus();
+  const { pending: statusPending } = useFormStatus();
+  const pending = controlledPending ?? statusPending;
   return (
     <button type="submit" disabled={pending || disabled} className={cn(primaryButton, className)}>
       {pending ? pendingText : children}

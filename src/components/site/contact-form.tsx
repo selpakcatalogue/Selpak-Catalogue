@@ -2,9 +2,10 @@
 
 import { useActionState } from "react";
 import { sendMessage } from "@/lib/actions/contact";
+import { keepValuesSubmit } from "@/lib/use-action-keep";
 import { CONTACT_TOPICS, type FormState } from "@/lib/validation";
 
-const field = "h-11 w-full rounded-md border-[1.5px] border-input bg-card px-3.5 text-[15px] placeholder:text-[#94A2BA] aria-invalid:border-destructive";
+const field = "h-11 w-full rounded-md border-[1.5px] border-input bg-card px-3.5 text-[15px] placeholder:text-muted-foreground aria-invalid:border-destructive";
 const label = "mb-1.5 block text-[13px] font-semibold text-ink";
 const initial: FormState = { ok: false };
 
@@ -32,7 +33,7 @@ export function ContactForm() {
   });
 
   return (
-    <form action={action} noValidate className="panel grid gap-3.5 p-5">
+    <form action={action} onSubmit={keepValuesSubmit(action)} noValidate className="panel grid gap-3.5 p-5">
       <h2 className="text-xl font-bold">Send us a message</h2>
       {/* Not for people: left empty by humans, filled by form-spamming scripts. */}
       <div className="hidden" aria-hidden>
@@ -43,7 +44,7 @@ export function ContactForm() {
         <label htmlFor="contact-name" className={label}>
           Name
         </label>
-        <input id="contact-name" name="name" autoComplete="name" placeholder="Your name" required className={field} {...invalid("name")} />
+        <input id="contact-name" name="name" type="text" autoComplete="name" placeholder="Your name" required className={field} {...invalid("name")} />
         {error("name")}
       </div>
       <div>

@@ -4,14 +4,16 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 import { AdminLoginForm } from "@/components/admin/login-form";
 import { getStaff } from "@/lib/admin";
+import { safeNext as safeRedirect } from "@/lib/auth-messages";
 import { ADMIN_BRAND } from "@/lib/brand";
 import { SITE_URL } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Admin sign in" };
 
 function safeNext(value: string | string[] | undefined): string {
-  const next = Array.isArray(value) ? value[0] : value;
-  return next && next.startsWith("/admin") && !next.startsWith("//") ? next : "/admin/dashboard";
+  const raw = Array.isArray(value) ? value[0] : value;
+  const candidate = safeRedirect(raw, "/admin/dashboard");
+  return candidate === "/admin" || candidate.startsWith("/admin/") ? candidate : "/admin/dashboard";
 }
 
 /** Staff who are already signed in go straight to the panel. */

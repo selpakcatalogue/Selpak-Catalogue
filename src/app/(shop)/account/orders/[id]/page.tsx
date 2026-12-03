@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -5,10 +6,12 @@ import { notFound, redirect } from "next/navigation";
 import { Check } from "lucide-react";
 import { CancelOrder } from "@/components/account/cancel-order";
 import { CartRefresh } from "@/components/shop/cart-refresh";
-import { formatDateTime, formatPrice, imageUrl } from "@/lib/format";
+import { formatDateTime, formatPhone, formatPrice, imageUrl } from "@/lib/format";
 import { ORDER_STATUS_LABEL, ORDER_STEPS, paymentLabel, statusTone } from "@/lib/orders";
 import { OrderBill } from "@/components/shop/order-bill";
 import { createClient, getUserId } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Order details", robots: { index: false } };
 
 async function OrderContent({ params, searchParams }: Pick<PageProps<"/account/orders/[id]">, "params" | "searchParams">) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
@@ -159,7 +162,7 @@ async function OrderContent({ params, searchParams }: Pick<PageProps<"/account/o
               <br />
               {order.ship_city}, {order.ship_state} {order.ship_pincode}
               <br />
-              Mobile: {order.ship_phone}
+              Mobile: {formatPhone(order.ship_phone)}
             </p>
           </div>
           {order.note && (

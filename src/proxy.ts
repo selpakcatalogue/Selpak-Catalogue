@@ -6,6 +6,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Skip static files and images; everything else gets a fresh session.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|seed/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  // Keep /admin/* protected even if someone requests /admin/x.png; skip public static assets elsewhere.
+  matcher: ["/admin/:path*", "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|seed/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

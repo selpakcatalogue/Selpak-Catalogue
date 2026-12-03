@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { PasswordInput } from "@/components/auth/password-input";
 import { PASSWORD_RULE_HINT } from "@/lib/auth-messages";
 import { changePassword } from "@/lib/actions/account";
+import { keepValuesSubmit } from "@/lib/use-action-keep";
 import type { FormState } from "@/lib/validation";
 
 const field = "h-11 w-full rounded-md border border-input bg-card px-3 text-base aria-invalid:border-destructive";
@@ -28,7 +29,7 @@ export function PasswordForm({ recovery = false }: { recovery?: boolean }) {
   const e = state.errors ?? {};
 
   return (
-    <form action={action} noValidate className="grid max-w-xl gap-4 sm:grid-cols-2" key={state.ok ? "done" : "editing"}>
+    <form action={action} onSubmit={keepValuesSubmit(action)} noValidate className="grid max-w-xl gap-4 sm:grid-cols-2" key={state.ok ? "done" : "editing"}>
       {!recovery && (
         <div className="sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
           <label htmlFor="current-password" className={labelClass}>

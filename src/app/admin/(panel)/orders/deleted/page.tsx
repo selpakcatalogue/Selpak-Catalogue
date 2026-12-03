@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PurgeForm } from "@/components/admin/bin-forms";
 import { restoreOrder } from "@/lib/actions/admin";
 import { requireStaffPage } from "@/lib/admin";
-import { formatDateTime, formatPrice } from "@/lib/format";
+import { formatDateTime, formatNumber, formatPrice } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Deleted orders" };
 
@@ -56,7 +56,7 @@ export default async function DeletedOrders({ searchParams }: PageProps<"/admin/
             <p className="text-sm">
               <span className="tabular font-semibold">{count}</span> {count === 1 ? "order" : "orders"} in Deleted orders.
             </p>
-            <PurgeForm label={`Delete all ${count} for good`} what={count === 1 ? "this order" : `all ${count} orders`} />
+            <PurgeForm label={count === 1 ? "Delete for good" : `Delete all ${formatNumber(count)} for good`} what={count === 1 ? "this order" : `all ${formatNumber(count)} orders`} />
           </div>
 
           <ul className="space-y-3">

@@ -32,7 +32,7 @@ export function SearchBox({ id, className }: { id: string; className?: string })
   const term = value.trim();
 
   useEffect(() => {
-    if (term.length < 2) return;
+    if (term.length < 3) return;
     const timer = setTimeout(async () => {
       abort.current?.abort();
       const controller = new AbortController();
@@ -46,13 +46,13 @@ export function SearchBox({ id, className }: { id: string; className?: string })
       } catch {
         // A newer search replaced this one, or the network failed: keep what is shown.
       }
-    }, 180);
+    }, 300);
     return () => clearTimeout(timer);
   }, [term]);
 
-  const data = term.length >= 2 && result.q === term ? result.data : EMPTY;
+  const data = term.length >= 3 && result.q === term ? result.data : EMPTY;
   const options: Option[] =
-    term.length < 2
+    term.length < 3
       ? []
       : [
           ...data.categories.map((c): Option => ({ kind: "category", href: `/category/${c.slug}`, name: c.name })),
@@ -122,8 +122,15 @@ export function SearchBox({ id, className }: { id: string; className?: string })
           aria-controls={listId}
           aria-activedescendant={expanded && active >= 0 ? optionId(active) : undefined}
           enterKeyHint="search"
-          className="h-11 w-full rounded-full border-[1.5px] border-[var(--glass-line)] bg-white/60 pl-11 pr-4 text-[15px] placeholder:text-[#94A2BA]"
+          className="h-11 w-full rounded-full border-[1.5px] border-[var(--glass-line)] bg-white/60 pl-11 pr-12 text-[15px] placeholder:text-[#52627c]"
         />
+        <button
+          type="submit"
+          aria-label="Search"
+          className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-ink"
+        >
+          <Search className="size-4" aria-hidden />
+        </button>
       </div>
 
       <ul

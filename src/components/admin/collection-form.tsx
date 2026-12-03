@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { deleteCollection, saveCollection } from "@/lib/actions/admin";
+import { keepValuesSubmit } from "@/lib/use-action-keep";
 import type { FormState } from "@/lib/validation";
 import { ConfirmSubmit, Field, FormMessage, inputClass, SubmitButton, Toggle } from "./ui";
 
@@ -23,14 +24,14 @@ export function CollectionForm({
   collection: CollectionValues;
   products: { id: number; label: string }[];
 }) {
-  const [state, action] = useActionState(saveCollection, initial);
+  const [state, action, pending] = useActionState(saveCollection, initial);
   const [filter, setFilter] = useState("");
   const suffix = collection.id ? `-${collection.id}` : "-new";
   const needle = filter.trim().toLowerCase();
 
   return (
     <div className="space-y-3">
-      <form action={action} noValidate className="grid gap-4 sm:grid-cols-2">
+      <form action={action} onSubmit={keepValuesSubmit(action)} noValidate className="grid gap-4 sm:grid-cols-2">
         {collection.id && <input type="hidden" name="id" value={collection.id} />}
         <Field name="title" label="Shelf title" state={state} id={`field-title${suffix}`} defaultValue={collection.title} required maxLength={60} placeholder="Popular right now" />
         <Field name="sort_order" label="Position on home page" state={state} id={`field-sort${suffix}`} type="number" min={0} max={9999} defaultValue={collection.sort_order} hint="Smaller numbers come first." />
@@ -58,7 +59,7 @@ export function CollectionForm({
         </div>
         <div className="space-y-3 sm:col-span-2">
           <FormMessage state={state} />
-          <SubmitButton>{collection.id ? "Save shelf" : "Add shelf"}</SubmitButton>
+          <SubmitButton pending={pending}>{collection.id ? "Save shelf" : "Add shelf"}</SubmitButton>
         </div>
       </form>
 

@@ -1,15 +1,23 @@
+import { cacheLife } from "next/cache";
 import Image from "next/image";
 import Link from "next/link";
 import { getCategories, getSettings } from "@/lib/catalog";
 import { POLICY_LINKS } from "@/lib/policies";
 
+async function getCopyrightYear() {
+  "use cache";
+  cacheLife("days");
+  return new Date().getFullYear();
+}
+
 const link = "block py-1 text-[#B9C6E4] hover:text-white";
 const heading = "mb-3 text-sm font-semibold text-white";
 
 export async function Footer() {
-  const [settings, categories] = await Promise.all([getSettings(), getCategories()]);
+  const [settings, categories, year] = await Promise.all([getSettings(), getCategories(), getCopyrightYear()]);
   const seller = settings.seller_name ?? settings.store_name;
-  const payments = [settings.online_payment_enabled ? "UPI, cards, net banking" : null, settings.cod_enabled ? "Cash on delivery" : null].filter(Boolean).join(", ");
+  const onlineLabel = settings.online_payment_enabled ? (settings.payment_test_mode ? "Online payment (test mode)" : "UPI, cards, net banking") : null;
+  const payments = [onlineLabel, settings.cod_enabled ? "Cash on delivery" : null].filter(Boolean).join(", ");
 
   return (
     <footer className="mt-12 bg-navy text-sm text-[#B9C6E4]">
@@ -37,7 +45,7 @@ export async function Footer() {
         <nav aria-label="My account">
           <p className={heading}>My account</p>
           <Link href="/login" className={link}>
-            Login / sign up
+            Sign in / create account
           </Link>
           <Link href="/account/orders" className={link}>
             My orders
@@ -68,7 +76,9 @@ export async function Footer() {
 
       <div className="border-t border-white/10">
         <div className="shell flex flex-wrap justify-between gap-2 py-3.5 text-[13px]">
-          <span>{seller}. All rights reserved.</span>
+          <span>
+            © {year} {seller}. All rights reserved.
+          </span>
           {payments && <span>{payments}</span>}
         </div>
       </div>

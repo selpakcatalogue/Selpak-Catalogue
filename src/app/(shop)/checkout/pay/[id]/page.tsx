@@ -45,7 +45,7 @@ async function PayContent({ params, searchParams }: Pick<PageProps<"/checkout/pa
       )}
       {query.error === "1" && (
         <p role="alert" className="mt-5 rounded-md bg-destructive-soft p-4 text-sm font-medium text-destructive">
-          Could not record the payment. Try again.
+          {typeof query.reason === "string" && query.reason.trim() ? query.reason.slice(0, 200) : "Could not record the payment. Try again."}
         </p>
       )}
 

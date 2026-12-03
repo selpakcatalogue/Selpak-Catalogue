@@ -141,6 +141,7 @@ describe("settingsSchema", () => {
   it("accepts a link to a page of this store only", () => {
     expect(settingsSchema.safeParse({ ...settings, announcement_link: "/shop?tag=offer" }).success).toBe(true);
     expect(settingsSchema.safeParse({ ...settings, announcement_link: "https://example.com" }).success).toBe(false);
+    expect(settingsSchema.safeParse({ ...settings, announcement_link: "//other-site" }).success).toBe(false);
   });
 
   it("checks the support email", () => {

@@ -4,18 +4,13 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { mergeLocalCartToAccount } from "@/components/providers/shop-provider";
 import { attemptFailed, attemptStatus, attemptSucceeded, CLEARED_BY_SIGN_IN, withTriesLeft } from "@/lib/attempt-limits";
-import { authError, emailProblem, isWrongSignIn, passwordProblem, PASSWORD_RULE_HINT } from "@/lib/auth-messages";
+import { authError, emailProblem, isWrongSignIn, passwordProblem, PASSWORD_RULE_HINT, safeNext } from "@/lib/auth-messages";
 import { createClient } from "@/lib/supabase/client";
 import { LockNotice, useLock } from "./lock-notice";
 import { PasswordInput } from "./password-input";
 
 const field = "h-12 w-full rounded-md border border-input bg-card px-3 text-base";
 const label = "mb-1.5 block text-sm font-semibold";
-
-/** Only allow moving to a page on this site after signing in. */
-function safeNext(value: string | null): string {
-  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/account";
-}
 
 /** The message under an input, wired to that input so a screen reader reads it out. */
 function FieldError({ id, message }: { id: string; message?: string }) {
@@ -37,8 +32,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   );
   const params = new URLSearchParams(search);
   const next = safeNext(params.get("next"));
-  // Coming back from an email link that no longer works (used, expired or opened in another browser).
-  const linkFailed = params.get("error") === "link";
+  // Coming back from an email link that no longer works, or a cancelled Google sign-in.
+  const errorParam = params.get("error");
+  const linkFailed = errorParam === "link";
+  const oauthFailed = errorParam === "oauth" || errorParam === "oauth_cancelled";
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -200,6 +197,11 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         </p>
       )}
       {lock.lock && <LockNotice lock={lock.lock} />}
+      {!error && !lock.lock && oauthFailed && (
+        <p role="alert" className="rounded-md bg-warning-soft p-3 text-sm font-medium text-warning">
+          Google sign-in was cancelled or could not finish. Try again, or use your email and password.
+        </p>
+      )}
       {!error && !lock.lock && linkFailed && (
         <p role="alert" className="rounded-md bg-warning-soft p-3 text-sm font-medium text-warning">
           That email link has expired or was opened in another browser. Sign in, or{" "}

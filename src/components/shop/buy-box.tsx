@@ -31,9 +31,9 @@ export function BuyBox({ productId, name, stock }: { productId: number; name: st
   const buyNow = () => router.push(`/checkout?buy=${productId}&qty=${quantity}`);
   const addToCart = async () => {
     setBusy(true);
-    await add(productId, quantity);
+    const saved = await add(productId, quantity);
     setBusy(false);
-    toast.success(`Added to cart: ${name}`, { action: { label: "View cart", onClick: () => router.push("/cart") } });
+    if (saved) toast.success(`Added to cart: ${name}`, { action: { label: "View cart", onClick: () => router.push("/cart") } });
   };
 
   const buttons = (
@@ -51,11 +51,10 @@ export function BuyBox({ productId, name, stock }: { productId: number; name: st
           type="button"
           onClick={addToCart}
           disabled={busy}
-          aria-label={`Add ${name} to cart`}
           className="inline-flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] border-primary bg-card px-6 text-base font-bold text-blue-700 hover:bg-secondary disabled:opacity-60 md:flex-none"
         >
           <ShoppingCart className="size-5" aria-hidden />
-          Add to cart
+          Add to cart<span className="sr-only"> — {name}</span>
         </button>
       )}
       <button

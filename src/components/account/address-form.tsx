@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { saveAddress } from "@/lib/actions/account";
+import { keepValuesSubmit } from "@/lib/use-action-keep";
 import { INDIAN_STATES, type FormState } from "@/lib/validation";
 
 export interface AddressValues {
@@ -47,13 +48,13 @@ export function AddressForm({ address, onSaved }: { address?: AddressValues; onS
   });
 
   return (
-    <form ref={formRef} action={action} noValidate className="grid gap-4 sm:grid-cols-2">
+    <form ref={formRef} action={action} onSubmit={keepValuesSubmit(action)} noValidate className="grid gap-4 sm:grid-cols-2">
       {address?.id && <input type="hidden" name="id" value={address.id} />}
       <div>
         <label htmlFor={`${prefix}-full_name`} className={labelClass}>
           Full name
         </label>
-        <input id={`${prefix}-full_name`} name="full_name" defaultValue={address?.full_name} autoComplete="name" required className={field} {...invalid("full_name")} />
+        <input id={`${prefix}-full_name`} name="full_name" type="text" defaultValue={address?.full_name} autoComplete="name" required className={field} {...invalid("full_name")} />
         {error("full_name")}
       </div>
       <div>

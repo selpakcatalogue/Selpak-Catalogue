@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams.get("q") ?? "";
   try {
     const suggestions = await getSearchSuggestions(q);
-    return NextResponse.json(suggestions, { headers: { "Cache-Control": "public, max-age=60, s-maxage=300" } });
+    return NextResponse.json(suggestions, { headers: { "Cache-Control": "public, max-age=60, s-maxage=900, stale-while-revalidate=3600" } });
   } catch {
     return NextResponse.json({ categories: [], products: [] }, { status: 503 });
   }

@@ -33,8 +33,15 @@ export function getPolicies(settings: StoreSettings): Policy[] {
         : "Delivery is free.";
   const payments = [
     settings.cod_enabled ? "cash on delivery" : null,
-    settings.online_payment_enabled ? "online payment (UPI, cards and net banking)" : null,
+    settings.online_payment_enabled
+      ? settings.payment_test_mode
+        ? "online payment (currently in test mode — no real charges)"
+        : "online payment (UPI, cards and net banking)"
+      : null,
   ].filter(Boolean);
+  const contactHint = settings.support_phone || settings.support_email
+    ? `Contact ${seller}${settings.support_phone ? ` on ${settings.support_phone}` : ""}${settings.support_email ? ` or ${settings.support_email}` : ""} for details.`
+    : "Use our Contact page for details.";
 
   return [
     {
@@ -66,8 +73,8 @@ export function getPolicies(settings: StoreSettings): Policy[] {
       sections: [
         { heading: "Cancelling an order", body: ["You can cancel an order yourself from My orders until it is packed. After that, contact us and we will help."] },
         { heading: "Damaged or wrong item", body: ["Contact us with your order number and a photo of the product."] },
-        { heading: "Returns", body: ["Conditions for returning a product will be listed here."] },
-        { heading: "Refunds", body: ["How and when refunds are paid will be listed here."] },
+        { heading: "Returns", body: ["Unopened and damaged items can be raised for return through our Contact page with your order number."] },
+        { heading: "Refunds", body: ["Approved refunds for prepaid orders are settled back to the original payment source or handled directly by the seller.", contactHint] },
       ],
     },
     {
@@ -89,7 +96,7 @@ export function getPolicies(settings: StoreSettings): Policy[] {
         { heading: "Who sells", body: [`Products on this site are sold by ${seller}${settings.seller_city ? `, ${settings.seller_city}` : ""}.`] },
         { heading: "Orders", body: ["Placing an order is an offer to buy the products at the price shown at checkout.", "If a product runs out before your order is confirmed, we will tell you and you will not be charged for it."] },
         { heading: "Prices and payment", body: ["Prices are in Indian Rupees and include all taxes.", payments.length ? `You can pay by ${payments.join(" or ")}.` : "Payment options are shown at checkout."] },
-        { heading: "Governing terms", body: ["Full terms will be listed here."] },
+        { heading: "Support and disputes", body: ["All orders are subject to product availability and Indian law.", contactHint] },
       ],
     },
   ];

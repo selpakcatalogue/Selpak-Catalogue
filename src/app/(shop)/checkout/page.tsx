@@ -16,7 +16,32 @@ export const metadata: Metadata = { title: "Checkout", robots: { index: false } 
 
 interface Line {
   quantity: number;
-  product: { id: number; name: string; size_label: string | null; price: number; mrp: number; stock: number; is_active: boolean; product_images: { path: string; sort_order: number }[] };
+  product: {
+    id: number;
+    name: string;
+    size_label: string | null;
+    price: number;
+    mrp: number;
+    stock: number;
+    is_active: boolean;
+    deleted_at: string | null;
+    product_images: { path: string; sort_order: number }[];
+  };
+}
+
+const roundMoney = (amount: number) => Math.round(amount * 100) / 100;
+
+async function loadCheckoutLines(supabase: Awaited<ReturnType<typeof createClient>>, isBuyNow: boolean, buyId: number, buyQty: number): Promise<Line[]> {
+  const productColumns = "id, name, size_label, price, mrp, stock, is_active, deleted_at, product_images(path, sort_order)";
+  if (isBuyNow) {
+    const { data } = await supabase.from("products").select(productColumns).eq("id", buyId).is("deleted_at", null).maybeSingle();
+    return data ? [{ quantity: buyQty, product: data as unknown as Line["product"] }] : [];
+  }
+  const { data } = await supabase.from("cart_items").select(`product_id, quantity, products(${productColumns})`).order("product_id");
+  const rows = data ?? [];
+  // If any item in the saved cart was hidden or binned, send the customer to /cart where that is explained.
+  if (rows.some((row) => !row.products)) redirect("/cart");
+  return rows.map((row) => ({ quantity: row.quantity, product: row.products as unknown as Line["product"] }));
 }
 
 async function CheckoutContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -34,16 +59,9 @@ async function CheckoutContent({ searchParams }: { searchParams: Promise<Record<
   if (!userId) redirect(`/login?next=${encodeURIComponent(here)}`);
 
   const supabase = await createClient();
-  const productColumns = "id, name, size_label, price, mrp, stock, is_active, product_images(path, sort_order)";
-  const [settings, linesResult, { data: addresses }] = await Promise.all([
+  const [settings, rawLines, { data: addresses }] = await Promise.all([
     getSettings(),
-    isBuyNow
-      ? supabase.from("products").select(productColumns).eq("id", buyId).maybeSingle().then(({ data }) => (data ? [{ quantity: buyQty, product: data }] : []))
-      : supabase
-          .from("cart_items")
-          .select(`quantity, products(${productColumns})`)
-          .order("product_id")
-          .then(({ data }) => (data ?? []).flatMap((row) => (row.products ? [{ quantity: row.quantity, product: row.products }] : []))),
+    loadCheckoutLines(supabase, isBuyNow, buyId, buyQty),
     supabase.from("addresses").select("id, full_name, phone, line1, line2, city, state, pincode, is_default").order("is_default", { ascending: false }).order("id"),
   ]);
   // Whether the store delivers to each saved address, and in how many days (asked once per PIN code).
@@ -55,17 +73,19 @@ async function CheckoutContent({ searchParams }: { searchParams: Promise<Record<
     if (answer) delivery[pincode] = answer;
   });
 
-  const lines = (linesResult as unknown as Line[]).map((l) => ({ ...l, product: { ...l.product, price: Number(l.product.price), mrp: Number(l.product.mrp) } }));
+  const lines = rawLines.map((l) => ({ ...l, product: { ...l.product, price: Number(l.product.price), mrp: Number(l.product.mrp) } }));
 
   if (lines.length === 0) redirect(isBuyNow ? "/shop" : "/cart");
-  const blocked = lines.find(({ product, quantity }) => !product.is_active || product.stock < quantity);
+  const blocked = lines.find(({ product, quantity }) => !product.is_active || product.deleted_at !== null || product.stock < quantity);
   if (blocked) {
     if (!isBuyNow) redirect("/cart"); // explained there
+    const active = blocked.product.is_active && blocked.product.deleted_at === null;
+    const heading = !active ? "No longer on sale" : blocked.product.stock <= 0 ? "Out of stock" : `Only ${blocked.product.stock} left`;
     return (
       <div className="panel p-6">
-        <h2 className="text-xl font-bold">{blocked.product.is_active ? `Only ${blocked.product.stock} left` : "No longer on sale"}</h2>
+        <h2 className="text-xl font-bold">{heading}</h2>
         <p className="mt-2 text-muted-foreground">
-          {blocked.product.is_active && blocked.product.stock > 0 ? "Choose a smaller quantity on the product page." : "This product cannot be ordered right now."}
+          {active && blocked.product.stock > 0 ? "Choose a smaller quantity on the product page." : "This product cannot be ordered right now."}
         </p>
         <Link href="/shop" className="mt-4 inline-flex h-11 items-center rounded-full bg-primary px-5 font-semibold text-primary-foreground">
           Continue shopping
@@ -74,8 +94,9 @@ async function CheckoutContent({ searchParams }: { searchParams: Promise<Record<
     );
   }
 
-  const subtotal = lines.reduce((sum, { product, quantity }) => sum + product.price * quantity, 0);
-  const mrpTotal = lines.reduce((sum, { product, quantity }) => sum + product.mrp * quantity, 0);
+  const subtotal = roundMoney(lines.reduce((sum, { product, quantity }) => sum + product.price * quantity, 0));
+  const mrpTotal = roundMoney(lines.reduce((sum, { product, quantity }) => sum + product.mrp * quantity, 0));
+  const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
 
   // The coupon is checked by the database (the same check runs again when the order is placed).
   let coupon: { code: string; description: string | null; discount: number } | null = null;
@@ -86,9 +107,10 @@ async function CheckoutContent({ searchParams }: { searchParams: Promise<Record<
     else if (data?.[0]) coupon = { code: data[0].code, description: data[0].description, discount: Number(data[0].discount) };
   }
   const couponDiscount = coupon?.discount ?? 0;
-  const shipping = shippingFor(subtotal - couponDiscount, settings.shipping_fee, settings.free_shipping_min);
-  const total = subtotal - couponDiscount + shipping;
-  const saved = mrpTotal - subtotal;
+  const afterCoupon = roundMoney(subtotal - couponDiscount);
+  const shipping = shippingFor(afterCoupon, settings.shipping_fee, settings.free_shipping_min, lines.length > 0);
+  const total = roundMoney(afterCoupon + shipping);
+  const saved = roundMoney(mrpTotal - subtotal);
   const withoutCoupon = isBuyNow ? here : "/checkout";
 
   return (
@@ -183,7 +205,9 @@ async function CheckoutContent({ searchParams }: { searchParams: Promise<Record<
 
         <dl className="tabular mt-5 space-y-2 border-t pt-4 text-sm">
           <div className="flex justify-between">
-            <dt>Price ({lines.reduce((n, l) => n + l.quantity, 0)} items)</dt>
+            <dt>
+              Price ({itemCount} {itemCount === 1 ? "item" : "items"})
+            </dt>
             <dd>{formatPrice(mrpTotal)}</dd>
           </div>
           {saved > 0 && (

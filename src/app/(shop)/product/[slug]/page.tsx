@@ -173,7 +173,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
           <ul className="mt-4 space-y-2 text-sm">
             <li>
               {settings.free_shipping_min > 0
-                ? `Free delivery on orders over ${formatPrice(settings.free_shipping_min)}${settings.shipping_fee > 0 ? `, otherwise ${formatPrice(settings.shipping_fee)}` : ""}.`
+                ? `Free delivery on orders of ${formatPrice(settings.free_shipping_min)} or more${settings.shipping_fee > 0 ? `, otherwise ${formatPrice(settings.shipping_fee)}` : ""}.`
                 : settings.shipping_fee > 0
                   ? `Delivery charge ${formatPrice(settings.shipping_fee)}.`
                   : "Free delivery."}

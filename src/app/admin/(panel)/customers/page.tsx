@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { RoleForm } from "@/components/admin/role-form";
 import { requireStaffPage } from "@/lib/admin";
-import { formatDate, formatPrice } from "@/lib/format";
+import { formatDate, formatNumber, formatPhone, formatPrice } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Customers" };
 
@@ -62,10 +62,10 @@ export default async function AdminCustomers() {
                     <td data-label="Name" className="p-3 font-semibold">{profile.full_name ?? "No name saved"}</td>
                     <td data-label="Contact" className="p-3">
                       {profile.email}
-                      {profile.phone && <span className="block text-xs text-muted-foreground">{profile.phone}</span>}
+                      {profile.phone && <span className="block text-xs text-muted-foreground">{formatPhone(profile.phone)}</span>}
                     </td>
                     <td data-label="Joined" className="tabular p-3">{formatDate(profile.created_at)}</td>
-                    <td data-label="Orders" className="tabular p-3">{stats.count}</td>
+                    <td data-label="Orders" className="tabular p-3">{formatNumber(stats.count)}</td>
                     <td data-label="Spent" className="tabular p-3">{formatPrice(stats.spent)}</td>
                     <td data-label="Role" className="p-3">
                       {isAdmin && profile.id !== userId ? (

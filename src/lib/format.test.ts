@@ -34,9 +34,13 @@ describe("imageUrl", () => {
     expect(imageUrl("")).toBe("/placeholder.svg");
   });
 
-  it("keeps site files and full links as they are", () => {
+  it("keeps site files and Supabase Storage links, and rejects external URLs", () => {
     expect(imageUrl("/seed/tp-12.png")).toBe("/seed/tp-12.png");
-    expect(imageUrl("https://example.com/a.png")).toBe("https://example.com/a.png");
+    expect(imageUrl("https://unit-test.invalid/storage/v1/object/public/product-images/a.png")).toBe(
+      "https://unit-test.invalid/storage/v1/object/public/product-images/a.png",
+    );
+    expect(imageUrl("https://example.com/a.png")).toBe("/placeholder.svg");
+    expect(imageUrl("//example.com/a.png")).toBe("/placeholder.svg");
   });
 
   it("points uploaded files at Supabase Storage", () => {

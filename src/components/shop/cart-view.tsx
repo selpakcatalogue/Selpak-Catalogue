@@ -97,7 +97,7 @@ export function CartView({ shippingFee, freeShippingMin }: { shippingFee: number
             const max = Math.min(product.stock, MAX_QUANTITY);
             return (
               <li key={product.id} className="flex gap-4 py-5">
-                <Link href={`/product/${product.slug}`} className="shrink-0 rounded-md bg-secondary p-1.5">
+                <Link href={`/product/${product.slug}`} aria-label={title} className="shrink-0 rounded-md bg-secondary p-1.5">
                   <Image src={imageUrl(product.image?.path)} alt="" width={96} height={96} className="size-20 object-contain mix-blend-multiply sm:size-24" />
                 </Link>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
